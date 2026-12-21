@@ -20,29 +20,34 @@ jobs:
           node-version: "20"
       - name: Run clientMathEngine unit tests
         run: node --test tests/clientMathEngine.test.mjs
-      - name: Check for missing JSX component imports/definitions
+      - name: Check JSX component refs and React hook imports
         run: |
           python3 - <<'EOF'
           import os, re, sys
-          root = "src"
+          base = "src"
           failed = False
-          for fn in sorted(os.listdir(root)):
-              if not fn.endswith(".jsx"):
-                  continue
-              with open(os.path.join(root, fn), "r", encoding="utf-8") as f:
-                  src = f.read()
-              tags = sorted(set(re.findall(r"<([A-Z][A-Za-z0-9_]*)", src)))
-              miss = [
-                  t for t in tags
-                  if not re.search(rf"(?:function\s+{t}\b|class\s+{t}\b|const\s+{t}\b|import\s+\{{[^}}]*\b{t}\b|import\s+{t}\b|\bas\s+{t}\b|:\s*{t}Prop\b)", src)
-                  and not (fn == "SpeedTangentsArena.jsx" and t == "MathFormula")
-              ]
-              if miss:
-                  print(f"ERROR {fn}: missing JSX refs {miss}")
-                  failed = True
+          for dirpath, _, files in os.walk(base):
+              for fn in sorted(files):
+                  if not fn.endswith(".jsx"):
+                      continue
+                  full = os.path.join(dirpath, fn)
+                  rel = os.path.relpath(full, base)
+                  with open(full, "r", encoding="utf-8") as f:
+                      src = f.read()
+                  tags = sorted(set(re.findall(r"<([A-Z][A-Za-z0-9_]*)", src)))
+                  miss = [
+                      t for t in tags
+                      if not re.search(rf"(?:function\s+{t}\b|class\s+{t}\b|const\s+{t}\b|import\s+\{{[^}}]*\b{t}\b|import\s+{t}\b|\bas\s+{t}\b|:\s*{t}Prop\b)", src)
+                      and not (fn == "SpeedTangentsArena.jsx" and t == "MathFormula")
+                  ]
+                  hooks = sorted(set(re.findall(r"\b(useState|useEffect|useRef|useMemo|useCallback)\s*\(", src)))
+                  hmiss = [h for h in hooks if not re.search(rf"import\s+[^\n]*\b{h}\b", src[:250])]
+                  if miss or hmiss:
+                      print(f"ERROR {rel}: missing JSX={miss} hooks={hmiss}")
+                      failed = True
           if failed:
               sys.exit(1)
-          print("All JSX references OK")
+          print("All JSX references and React hook imports OK")
           EOF
       - name: Install dependencies
         run: npm install
@@ -64,19 +69,23 @@ jobs:
           python -m pip install --upgrade pip
           pip install --index-url https://download.pytorch.org/whl/cpu torch
           pip install -r backend/requirements.txt httpx
-      - name: Ensure no raw eval()/exec() in backend/app.py
+      - name: Ensure no raw eval()/exec() in backend Python modules
         run: |
           python - <<'EOF'
-          import re, sys
-          with open("backend/app.py", "r", encoding="utf-8") as f:
-              for idx, line in enumerate(f, 1):
-                  if re.search(r'(?<!\.)\b(eval|exec)\s*\(', line):
-                      print(f"ERROR: Forbidden eval/exec at line {idx}: {line.strip()}")
-                      sys.exit(1)
-          print("No raw eval()/exec() calls found in backend/app.py")
+          import os, re, sys
+          for fn in sorted(os.listdir("backend")):
+              if not fn.endswith(".py") or fn.startswith("test_"):
+                  continue
+              path = os.path.join("backend", fn)
+              with open(path, "r", encoding="utf-8") as f:
+                  for idx, line in enumerate(f, 1):
+                      if re.search(r'(?<!\.)\b(eval|exec)\s*\(', line):
+                          print(f"ERROR: Forbidden eval/exec in {path}:{idx}: {line.strip()}")
+                          sys.exit(1)
+          print("No raw eval()/exec() calls found in backend modules")
           EOF
-      - name: Compile backend/app.py and train_mvt_model.py
-        run: python -m py_compile backend/app.py backend/train_mvt_model.py backend/verify_all.py backend/test_backend.py
+      - name: Compile backend modules
+        run: python -m py_compile backend/app.py backend/math_parser.py backend/mvt_engine.py backend/signals_data.py backend/assistant_engine.py backend/train_mvt_model.py backend/verify_all.py backend/test_backend.py
       - name: Run backend integration & security tests
         run: python backend/test_backend.py
       - name: Run direct functional verification
