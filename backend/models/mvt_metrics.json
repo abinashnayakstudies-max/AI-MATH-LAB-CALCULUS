@@ -1,16 +1,21 @@
 {
-  "n_unseen_functions": 32,
-  "model_relative_mae": 0.00983,
-  "model_relative_rmse": 0.0188,
-  "midpoint_relative_mae": 0.13162,
-  "midpoint_relative_rmse": 0.14792,
-  "model_absolute_mae": 0.04086,
-  "midpoint_absolute_mae": 0.5745,
-  "model_median_residual": 0.00654,
-  "midpoint_median_residual": 0.20301,
-  "mae_reduction_vs_midpoint_pct": 92.53,
-  "win_rate_vs_midpoint_pct": 93.8,
-  "note": "Held-out expressions are mostly from familiar training families (poly, exp, log, trig, rational, radical, mixed), plus 3 out-of-distribution families (tanh, sinh, atan) never sampled during training.",
+  "n_unseen_functions": 49,
+  "model_relative_mae": 0.01287,
+  "model_relative_rmse": 0.02211,
+  "midpoint_relative_mae": 0.124,
+  "midpoint_relative_rmse": 0.14235,
+  "grid10_relative_mae": 0.0959,
+  "grid10_relative_rmse": 0.20832,
+  "model_absolute_mae": 0.05231,
+  "midpoint_absolute_mae": 0.51024,
+  "model_median_residual": 0.00707,
+  "midpoint_median_residual": 0.19067,
+  "grid10_median_residual": 0.04175,
+  "mae_reduction_vs_midpoint_pct": 89.62,
+  "mae_reduction_vs_grid10_pct": 86.58,
+  "win_rate_vs_midpoint_pct": 93.9,
+  "win_rate_vs_grid10_pct": 83.7,
+  "note": "Split reports held-out expressions from familiar training families (poly, exp, log, trig, rational, radical, mixed) separately from 20 out-of-distribution (OOD) functions (tanh, sinh, cosh, atan, asin, acos, sigmoid, Gaussian, softplus, smooth |x|, entropy, Fresnel-like chirp).",
   "breakdown": {
     "held_out_familiar_families": {
       "n": 29,
@@ -18,25 +23,35 @@
       "model_relative_rmse": 0.01595,
       "midpoint_relative_mae": 0.13482,
       "midpoint_relative_rmse": 0.15096,
+      "grid10_relative_mae": 0.09672,
+      "grid10_relative_rmse": 0.21571,
       "model_absolute_mae": 0.02969,
       "midpoint_absolute_mae": 0.58681,
       "model_median_residual": 0.00615,
       "midpoint_median_residual": 0.2382,
+      "grid10_median_residual": 0.06694,
       "mae_reduction_vs_midpoint_pct": 94.25,
-      "win_rate_vs_midpoint_pct": 96.6
+      "mae_reduction_vs_grid10_pct": 91.98,
+      "win_rate_vs_midpoint_pct": 96.6,
+      "win_rate_vs_grid10_pct": 93.1
     },
-    "ood_families_tanh_sinh_atan": {
-      "n": 3,
-      "model_relative_mae": 0.02983,
-      "model_relative_rmse": 0.0362,
-      "midpoint_relative_mae": 0.10064,
-      "midpoint_relative_rmse": 0.11444,
-      "model_absolute_mae": 0.14886,
-      "midpoint_absolute_mae": 0.45551,
-      "model_median_residual": 0.06887,
-      "midpoint_median_residual": 0.09878,
-      "mae_reduction_vs_midpoint_pct": 70.36,
-      "win_rate_vs_midpoint_pct": 66.7
+    "ood_unseen_families": {
+      "n": 20,
+      "model_relative_mae": 0.02029,
+      "model_relative_rmse": 0.02879,
+      "midpoint_relative_mae": 0.10832,
+      "midpoint_relative_rmse": 0.12885,
+      "grid10_relative_mae": 0.09471,
+      "grid10_relative_rmse": 0.19711,
+      "model_absolute_mae": 0.08511,
+      "midpoint_absolute_mae": 0.39923,
+      "model_median_residual": 0.01757,
+      "midpoint_median_residual": 0.09617,
+      "grid10_median_residual": 0.01322,
+      "mae_reduction_vs_midpoint_pct": 81.27,
+      "mae_reduction_vs_grid10_pct": 78.58,
+      "win_rate_vs_midpoint_pct": 90.0,
+      "win_rate_vs_grid10_pct": 70.0
     }
   },
   "sample_results": [
@@ -50,7 +65,8 @@
       "true_rel_c": 0.26158,
       "model_rel_c": 0.25172,
       "model_rel_err": 0.0099,
-      "midpoint_rel_err": 0.2384
+      "midpoint_rel_err": 0.2384,
+      "grid10_rel_err": 0.0111
     },
     {
       "expr": "x**4 - 3*x**2 + x",
@@ -62,7 +78,8 @@
       "true_rel_c": 0.76145,
       "model_rel_c": 0.74353,
       "model_rel_err": 0.0179,
-      "midpoint_rel_err": 0.2615
+      "midpoint_rel_err": 0.2615,
+      "grid10_rel_err": 0.5796
     },
     {
       "expr": "-0.5*x**3 + 2*x - 1",
@@ -74,7 +91,8 @@
       "true_rel_c": 0.36812,
       "model_rel_c": 0.36856,
       "model_rel_err": 0.0004,
-      "midpoint_rel_err": 0.1319
+      "midpoint_rel_err": 0.1319,
+      "grid10_rel_err": 0.0045
     },
     {
       "expr": "x**5 - 5*x**3 + 4*x",
@@ -86,7 +104,8 @@
       "true_rel_c": 0.61731,
       "model_rel_c": 0.57124,
       "model_rel_err": 0.0461,
-      "midpoint_rel_err": 0.1173
+      "midpoint_rel_err": 0.1173,
+      "grid10_rel_err": 0.4355
     },
     {
       "expr": "0.2*x**4 + 0.5*x**3 - x**2",
@@ -98,7 +117,8 @@
       "true_rel_c": 0.31304,
       "model_rel_c": 0.29289,
       "model_rel_err": 0.0201,
-      "midpoint_rel_err": 0.187
+      "midpoint_rel_err": 0.187,
+      "grid10_rel_err": 0.0403
     },
     {
       "expr": "2*x**3 - 7*x**2 + 3*x + 5",
@@ -110,7 +130,8 @@
       "true_rel_c": 0.69821,
       "model_rel_c": 0.69893,
       "model_rel_err": 0.0007,
-      "midpoint_rel_err": 0.1982
+      "midpoint_rel_err": 0.1982,
+      "grid10_rel_err": 0.6073
     },
     {
       "expr": "exp(0.6*x)",
@@ -122,7 +143,8 @@
       "true_rel_c": 0.5956,
       "model_rel_c": 0.5959,
       "model_rel_err": 0.0003,
-      "midpoint_rel_err": 0.0956
+      "midpoint_rel_err": 0.0956,
+      "grid10_rel_err": 0.0408
     },
     {
       "expr": "exp(-0.5*x) + 0.3*x",
@@ -134,7 +156,8 @@
       "true_rel_c": 0.38323,
       "model_rel_c": 0.38803,
       "model_rel_err": 0.0048,
-      "midpoint_rel_err": 0.1168
+      "midpoint_rel_err": 0.1168,
+      "grid10_rel_err": 0.0196
     },
     {
       "expr": "x*exp(-0.4*x)",
@@ -146,7 +169,8 @@
       "true_rel_c": 0.38963,
       "model_rel_c": 0.39058,
       "model_rel_err": 0.0009,
-      "midpoint_rel_err": 0.1104
+      "midpoint_rel_err": 0.1104,
+      "grid10_rel_err": 0.026
     },
     {
       "expr": "log(x + 2)",
@@ -158,14 +182,8 @@
       "true_rel_c": 0.34723,
       "model_rel_c": 0.34664,
       "model_rel_err": 0.0006,
-      "midpoint_rel_err": 0.1528
+      "midpoint_rel_err": 0.1528,
+      "grid10_rel_err": 0.0164
     }
-  ],
-  "training": {
-    "seed": 42,
-    "epochs": 90,
-    "n_train": 2550,
-    "n_val": 450,
-    "best_val_relative_mae": 0.00195
-  }
+  ]
 }

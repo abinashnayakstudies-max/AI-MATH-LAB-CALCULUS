@@ -1560,8 +1560,10 @@ export function clientGenerateSignal({
   };
 }
 
-export function clientCalculateConvolution(presetX = "rect", presetH = "rect", domain = "continuous", currentShift = 0.0) {
+export function clientCalculateConvolution(presetX = "rect", presetH = "rect", domain = "continuous", currentShift = 0.0, customX = "", customH = "") {
   const isDiscrete = String(domain).toLowerCase() === "discrete";
+  const fnCustomX = presetX === "custom" && customX.trim() ? compileSignalFunction(customX) : null;
+  const fnCustomH = presetH === "custom" && customH.trim() ? compileSignalFunction(customH) : null;
 
   if (isDiscrete) {
     const kMin = -8;
@@ -1569,7 +1571,8 @@ export function clientCalculateConvolution(presetX = "rect", presetH = "rect", d
     const kAxis = [];
     for (let k = kMin; k <= kMax; k++) kAxis.push(k);
 
-    const sampleD = (preset, k) => {
+    const sampleD = (preset, k, customFn) => {
+      if (preset === "custom" && customFn) return customFn(k, k);
       if (preset === "rect") return k >= 0 && k <= 3 ? 1.0 : 0.0;
       if (preset === "step") return k >= 0 && k <= 5 ? 1.0 : 0.0;
       if (preset === "exponential") return k >= 0 && k <= 5 ? Math.pow(0.7, k) : 0.0;
@@ -1578,16 +1581,16 @@ export function clientCalculateConvolution(presetX = "rect", presetH = "rect", d
       return k >= 0 && k <= 3 ? 1.0 : 0.0;
     };
 
-    const xVals = kAxis.map((k) => sampleD(presetX, k));
+    const xVals = kAxis.map((k) => sampleD(presetX, k, fnCustomX));
     const currentN = Math.round(Number(currentShift) || 0);
-    const hFolded = kAxis.map((k) => sampleD(presetH, currentN - k));
+    const hFolded = kAxis.map((k) => sampleD(presetH, currentN - k, fnCustomH));
     const product = xVals.map((xv, i) => xv * hFolded[i]);
     const instantSum = product.reduce((a, b) => a + b, 0);
 
     const output_points = [];
     for (let nVal = -10; nVal <= 10; nVal++) {
       let s = 0;
-      for (let i = 0; i < kAxis.length; i++) s += xVals[i] * sampleD(presetH, nVal - kAxis[i]);
+      for (let i = 0; i < kAxis.length; i++) s += xVals[i] * sampleD(presetH, nVal - kAxis[i], fnCustomH);
       output_points.push({ n: nVal, y: Number(s.toFixed(4)) });
     }
 
@@ -1610,7 +1613,8 @@ export function clientCalculateConvolution(presetX = "rect", presetH = "rect", d
   for (let i = 0; i < nPts; i++) tauAxis.push(-6.0 + (i / (nPts - 1)) * 12.0);
   const dTau = tauAxis[1] - tauAxis[0];
 
-  const sampleC = (preset, t) => {
+  const sampleC = (preset, t, customFn) => {
+    if (preset === "custom" && customFn) return customFn(t, t);
     if (preset === "rect") return t >= -1.0 && t <= 1.0 ? 1.0 : 0.0;
     if (preset === "step") return t >= 0.0 && t <= 3.0 ? 1.0 : 0.0;
     if (preset === "exponential") return t >= 0.0 && t <= 4.0 ? Math.exp(-t) : 0.0;
@@ -1619,9 +1623,9 @@ export function clientCalculateConvolution(presetX = "rect", presetH = "rect", d
     return t >= -1.0 && t <= 1.0 ? 1.0 : 0.0;
   };
 
-  const xVals = tauAxis.map((tv) => sampleC(presetX, tv));
+  const xVals = tauAxis.map((tv) => sampleC(presetX, tv, fnCustomX));
   const tCurr = Number(currentShift) || 0;
-  const hFolded = tauAxis.map((tv) => sampleC(presetH, tCurr - tv));
+  const hFolded = tauAxis.map((tv) => sampleC(presetH, tCurr - tv, fnCustomH));
   const product = xVals.map((xv, i) => xv * hFolded[i]);
   const instantIntegral = product.reduce((a, b) => a + b, 0) * dTau;
 
@@ -1629,7 +1633,7 @@ export function clientCalculateConvolution(presetX = "rect", presetH = "rect", d
   for (let i = 0; i < 101; i++) {
     const tVal = -5.0 + (i / 100) * 10.0;
     let s = 0;
-    for (let j = 0; j < nPts; j++) s += xVals[j] * sampleC(presetH, tVal - tauAxis[j]);
+    for (let j = 0; j < nPts; j++) s += xVals[j] * sampleC(presetH, tVal - tauAxis[j], fnCustomH);
     output_points.push({ t: Number(tVal.toFixed(3)), y: Number((s * dTau).toFixed(4)) });
   }
 

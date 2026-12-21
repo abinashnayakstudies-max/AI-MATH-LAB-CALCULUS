@@ -832,9 +832,11 @@ def generate_signal(req: SignalGenerateRequest):
 
 class ConvolutionRequest(BaseModel):
     preset_x: str = Field("rect", description="Signal x: rect, step, exponential, ramp, impulse")
-    preset_h: str = Field("rect", description="Signal h: rect, step, exponential, ramp, impulse")
+    preset_h: str = Field("rect", description="Signal h: rect, step, exponential, ramp, impulse, custom")
     domain: str = Field("discrete", description="discrete or continuous")
     current_shift: float = Field(0.0, description="Current shift parameter n or t")
+    custom_x: str = Field("", max_length=200, description="Optional safe AST expression for x(t) or x[n]")
+    custom_h: str = Field("", max_length=200, description="Optional safe AST expression for h(t) or h[n]")
 
 
 @app.post("/signals/convolution")
@@ -842,11 +844,19 @@ def compute_convolution(req: ConvolutionRequest):
     try:
         is_discrete = req.domain.lower() == "discrete"
 
+        def eval_custom_arr(expr_str: str, arr: np.ndarray) -> np.ndarray:
+            out = np.zeros_like(arr, dtype=float)
+            for idx, val in enumerate(arr):
+                out[idx] = safe_eval_signal_expression(expr_str, float(val))
+            return out
+
         if is_discrete:
             k_min, k_max = -8, 8
             k_axis = np.arange(k_min, k_max + 1)
 
-            def sample_discrete(preset: str, k_arr: np.ndarray):
+            def sample_discrete(preset: str, k_arr: np.ndarray, custom_expr: str = ""):
+                if preset == "custom" and custom_expr.strip():
+                    return eval_custom_arr(custom_expr, k_arr)
                 if preset == "rect":
                     return np.where((k_arr >= 0) & (k_arr <= 3), 1.0, 0.0)
                 elif preset == "step":
@@ -859,8 +869,8 @@ def compute_convolution(req: ConvolutionRequest):
                     return np.where(k_arr == 0, 1.0, 0.0)
                 return np.where((k_arr >= 0) & (k_arr <= 3), 1.0, 0.0)
 
-            x_vals = sample_discrete(req.preset_x, k_axis)
-            h_vals = sample_discrete(req.preset_h, k_axis)
+            x_vals = sample_discrete(req.preset_x, k_axis, req.custom_x)
+            h_vals = sample_discrete(req.preset_h, k_axis, req.custom_h)
 
             full_conv = np.convolve(x_vals, h_vals)
             n_out_min = 2 * k_min
@@ -868,7 +878,7 @@ def compute_convolution(req: ConvolutionRequest):
             n_out_axis = np.arange(n_out_min, n_out_max + 1)
 
             current_n = int(round(req.current_shift))
-            h_folded_shifted = sample_discrete(req.preset_h, current_n - k_axis)
+            h_folded_shifted = sample_discrete(req.preset_h, current_n - k_axis, req.custom_h)
             product_k = x_vals * h_folded_shifted
             current_sum = float(np.sum(product_k))
 
@@ -896,7 +906,9 @@ def compute_convolution(req: ConvolutionRequest):
             tau_axis = np.linspace(-6.0, 6.0, 241)
             d_tau = tau_axis[1] - tau_axis[0]
 
-            def sample_continuous(preset: str, t_arr: np.ndarray):
+            def sample_continuous(preset: str, t_arr: np.ndarray, custom_expr: str = ""):
+                if preset == "custom" and custom_expr.strip():
+                    return eval_custom_arr(custom_expr, t_arr)
                 if preset == "rect":
                     return np.where((t_arr >= -1.0) & (t_arr <= 1.0), 1.0, 0.0)
                 elif preset == "step":
@@ -909,16 +921,16 @@ def compute_convolution(req: ConvolutionRequest):
                     return np.where(np.abs(t_arr) <= 0.08, 1.0, 0.0)
                 return np.where((t_arr >= -1.0) & (t_arr <= 1.0), 1.0, 0.0)
 
-            x_vals = sample_continuous(req.preset_x, tau_axis)
+            x_vals = sample_continuous(req.preset_x, tau_axis, req.custom_x)
             t_curr = float(req.current_shift)
-            h_folded = sample_continuous(req.preset_h, t_curr - tau_axis)
+            h_folded = sample_continuous(req.preset_h, t_curr - tau_axis, req.custom_h)
             product = x_vals * h_folded
             instant_integral = float(np.sum(product) * d_tau)
 
             t_sweep = np.linspace(-5.0, 5.0, 101)
             output_curve = []
             for t_val in t_sweep:
-                h_shift = sample_continuous(req.preset_h, t_val - tau_axis)
+                h_shift = sample_continuous(req.preset_h, t_val - tau_axis, req.custom_h)
                 val = float(np.sum(x_vals * h_shift) * d_tau)
                 output_curve.append({"t": round(float(t_val), 3), "y": round(val, 4)})
 

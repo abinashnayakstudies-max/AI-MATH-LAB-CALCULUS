@@ -1,10 +1,12 @@
 # Math Lab — Hybrid MVT Solver, Symbolic Calculus & Signals/DSP
 
+[![CI](https://github.com/abinashnayakstudies-max/AI-MATH-LAB-CALCULUS/actions/workflows/ci.yml/badge.svg)](https://github.com/abinashnayakstudies-max/AI-MATH-LAB-CALCULUS/actions/workflows/ci.yml)
+
 An interactive computational math platform focused on three core pillars:
 
 1. **Hybrid Mean Value Theorem (MVT) Solver** — A PyTorch neural network (`MVTModelV4`) predicts the interior point $c \in (a, b)$ and pairs with `scipy.optimize.brentq` numerical refinement inside an interactive 3D Three.js viewport.
 2. **Symbolic Calculus Engine + Zero-Latency AST Fallback** — FastAPI + SymPy compute exact derivatives, integrals, limits, Taylor series, Riemann sums, and critical points, backed by a custom recursive-descent JavaScript AST parser/differentiator so every lab works instantaneously even during cold starts.
-3. **Signals & Systems / DSP Lab** — Continuous & discrete waveforms, 4-track convolution, LTI proof cards, Fourier series with Gibbs overshoot, Web Audio synthesis + live microphone FFT, and an interactive **s-plane Pole-Zero & Bode plot analyzer**.
+3. **Signals & Systems / DSP Lab** — Continuous & discrete waveforms, 4-track convolution (with **custom AST `x(t)` and `h(t)` expressions**), LTI proof cards, Fourier series with Gibbs overshoot, Web Audio synthesis + live microphone FFT, and an interactive **s-plane Pole-Zero & Bode plot analyzer**.
 
 - **Live Frontend (Vercel):** https://frontend-kappa-nine-hvdnx63cox.vercel.app/
 - **Backend API (Render):** https://ai-math-lab-backend.onrender.com/docs
@@ -18,13 +20,13 @@ An interactive computational math platform focused on three core pillars:
 
 `backend/models/mvt_model_v4.pt` is trained **from scratch** by [train_mvt_model.py](backend/train_mvt_model.py) (`seed=42`, 3,000 synthetic samples: 2,550 train / 450 val, 90 epochs, best val MAE `0.00195`). Full results are saved in [mvt_metrics.json](backend/models/mvt_metrics.json):
 
-| Split | `MVTModelV4` Rel. MAE | Midpoint (`0.5`) Rel. MAE | MAE Reduction | Win Rate |
-| :--- | :---: | :---: | :---: | :---: |
-| **Overall (`n = 32`)** | **0.00983** | 0.13162 | **92.53%** | **93.8%** |
-| Held-out familiar families (`n = 29`: poly, exp, log, trig, rational, radical, mixed) | **0.00776** | 0.13482 | **94.25%** | **96.6%** |
-| Out-of-distribution families (`n = 3`: `tanh`, `sinh`, `atan`) | **0.02983** | 0.10064 | **70.36%** | **66.7%** |
+| Split | `MVTModelV4` Rel. MAE | Midpoint (`0.5`) | 10-pt `df` Grid | vs. Midpoint | vs. 10-pt Grid |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Overall (`n = 49`)** | **0.01287** | 0.12400 | 0.09590 | **89.62%** (93.9% win) | **86.58%** (83.7% win) |
+| Held-out familiar families (`n = 29`) | **0.00776** | 0.13482 | 0.09672 | **94.25%** (96.6% win) | **91.98%** (93.1% win) |
+| Out-of-distribution (`n = 20`: `tanh`, `sinh`, `cosh`, `atan`, `asin`, `acos`, sigmoid, Gaussian, softplus, smooth `\|x\|`, entropy, chirp) | **0.02029** | 0.10832 | 0.09471 | **81.27%** (90.0% win) | **78.58%** (70.0% win) |
 
-*What "unseen" means:* 29 of the 32 test expressions are new formulas/intervals from the same broad families used in training (`poly`, `exp`, `log`, `trig`, `rational`, `radical`, `mixed`). Only 3 (`tanh`, `sinh`, `atan`) are genuinely out-of-distribution function types never sampled during training, reported separately above for transparency. Overall median residual `|f'(c) − secant|` is **0.00654** (model) vs. **0.20301** (midpoint).
+*Honest nuance:* On the 20 OOD functions, the coarse 10-point derivative grid slightly edges out the raw unrefined neural prediction on median residual (`0.01322` vs. `0.01757`) because it can jump to any root with small `|f'(x) − secant|` rather than the canonical midpoint-nearest root — which is why our production solver always pairs `MVTModelV4` with `brentq` root verification. Full JSON is in [mvt_metrics.json](backend/models/mvt_metrics.json).
 
 Reproduce end-to-end:
 ```bash

@@ -958,6 +958,8 @@ export function SignalExplorer() {
 export function ConvolutionVisualizer() {
   const [presetX, setPresetX] = useState("rect");
   const [presetH, setPresetH] = useState("rect");
+  const [customX, setCustomX] = useState("rect(t/2)");
+  const [customH, setCustomH] = useState("exp(-abs(t))");
   const [domain, setDomain] = useState("continuous");
   const [currentShift, setCurrentShift] = useState(0.0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -966,7 +968,7 @@ export function ConvolutionVisualizer() {
 
   const computeConv = useCallback(async (shiftVal) => {
     setConvLoading(true);
-    const local = clientCalculateConvolution(presetX, presetH, domain, shiftVal);
+    const local = clientCalculateConvolution(presetX, presetH, domain, shiftVal, customX, customH);
     if (local) setConvResult(local);
     try {
       const controller = new AbortController();
@@ -977,6 +979,8 @@ export function ConvolutionVisualizer() {
         body: JSON.stringify({
           preset_x: presetX,
           preset_h: presetH,
+          custom_x: presetX === "custom" ? customX : "",
+          custom_h: presetH === "custom" ? customH : "",
           domain: domain,
           current_shift: Number(shiftVal)
         }),
@@ -992,11 +996,11 @@ export function ConvolutionVisualizer() {
     } finally {
       setConvLoading(false);
     }
-  }, [presetX, presetH, domain]);
+  }, [presetX, presetH, domain, customX, customH]);
 
   useEffect(() => {
     computeConv(currentShift);
-  }, [presetX, presetH, domain]);
+  }, [presetX, presetH, domain, customX, customH]);
 
   // Animation player
   useEffect(() => {
@@ -1026,7 +1030,17 @@ export function ConvolutionVisualizer() {
             <option value="exponential">Decaying Exponential</option>
             <option value="ramp">Ramp</option>
             <option value="impulse">Unit Impulse</option>
+            <option value="custom">Custom AST Expression</option>
           </select>
+          {presetX === "custom" && (
+            <input
+              type="text"
+              value={customX}
+              onChange={e => setCustomX(e.target.value)}
+              placeholder="e.g. rect(t/2) or exp(-abs(t))"
+              style={{ marginTop: "6px" }}
+            />
+          )}
         </div>
 
         <div className="calculus-field" style={{ minWidth: "150px" }}>
@@ -1037,7 +1051,17 @@ export function ConvolutionVisualizer() {
             <option value="exponential">Decaying Exponential</option>
             <option value="ramp">Ramp</option>
             <option value="impulse">Unit Impulse</option>
+            <option value="custom">Custom AST Expression</option>
           </select>
+          {presetH === "custom" && (
+            <input
+              type="text"
+              value={customH}
+              onChange={e => setCustomH(e.target.value)}
+              placeholder="e.g. exp(-t)*step(t)"
+              style={{ marginTop: "6px" }}
+            />
+          )}
         </div>
 
         <div className="calculus-field" style={{ minWidth: "140px" }}>

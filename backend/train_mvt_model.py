@@ -49,10 +49,28 @@ UNSEEN_TEST_SPECS = [
     ("exp(0.25*x)*cos(x)", 0.0, 2.5, "mixed"),
     ("sqrt(x + 3)", -2.0, 6.0, "radical"),
     ("1 / (x + 3)", -2.0, 3.0, "rational"),
-    ("tanh(0.9*x)", -1.5, 3.5, "hyperbolic"),
-    ("sinh(0.5*x)", -1.0, 3.0, "hyperbolic"),
-    ("atan(x)", -0.5, 4.5, "inv_trig"),
-    # Additional varied intervals on unseen expressions
+    # Out-of-distribution (OOD) families NEVER sampled during training
+    ("tanh(0.9*x)", -1.5, 3.5, "ood"),
+    ("sinh(0.5*x)", -1.0, 3.0, "ood"),
+    ("cosh(0.6*x)", -0.8, 2.8, "ood"),
+    ("atan(x)", -0.5, 4.5, "ood"),
+    ("atan(2*x - 1)", -1.0, 3.0, "ood"),
+    ("1 / (1 + exp(-x))", -2.0, 4.0, "ood"),          # Logistic sigmoid
+    ("exp(-0.5*x**2)", -0.5, 2.5, "ood"),             # Gaussian
+    ("x*exp(-0.3*x**2)", -0.5, 2.2, "ood"),           # Gaussian derivative
+    ("sqrt(x**2 + 0.25)", -1.0, 3.0, "ood"),          # Smooth |x|
+    ("x*log(x + 2)", -1.0, 4.0, "ood"),               # Entropy-like product
+    ("log(cosh(x))", -1.0, 3.0, "ood"),               # Softplus-like
+    ("log(1 + exp(x))", -2.0, 3.0, "ood"),            # Softplus
+    ("tanh(x) + 0.25*x", -1.5, 2.5, "ood"),           # Hyperbolic + linear
+    ("sin(0.5*x**2)", 0.2, 2.4, "ood"),               # Fresnel-like chirp
+    ("atan(x) + 0.2*x**2", -1.0, 3.0, "ood"),         # Mixed inv-trig
+    ("asin(0.4*x)", -1.0, 2.0, "ood"),                # Inverse sine
+    ("acos(0.4*x)", -1.2, 1.8, "ood"),                # Inverse cosine
+    ("exp(-x**2) + 0.3*tanh(x)", -1.0, 2.0, "ood"),   # Composite OOD
+    ("sinh(0.4*x) - 0.15*x**2", -1.0, 3.0, "ood"),    # Hyperbolic - quad
+    ("log(1 + exp(0.8*x)) - 0.3*x", -2.0, 3.5, "ood"),# Shifted softplus
+    # Additional varied intervals on familiar families
     ("exp(0.9*x)", 0.0, 2.5, "exp"),
     ("x**3 + 0.5*x**2 - 2*x", -1.0, 3.0, "poly"),
     ("x**4 - x", 0.0, 2.0, "poly"),
@@ -177,13 +195,21 @@ def evaluate_on_unseen(net: nn.Module):
             mid_rel = 0.5
             mid_c = a + mid_rel * (b - a)
 
+            # Smarter baseline: coarse 10-point derivative grid search
+            grid10 = np.linspace(a, b, 12)[1:-1]
+            grid_errs = [abs(float(df(gx)) - secant_slope) if np.isfinite(df(gx)) else float("inf") for gx in grid10]
+            grid_c = float(grid10[int(np.argmin(grid_errs))])
+            grid_rel = (grid_c - a) / (b - a)
+
             model_rel_err = abs(pred_rel - true_rel)
             mid_rel_err = abs(mid_rel - true_rel)
+            grid_rel_err = abs(grid_rel - true_rel)
             model_abs_err = abs(pred_c - true_c)
             mid_abs_err = abs(mid_c - true_c)
             model_res = abs(float(df(pred_c)) - secant_slope)
             mid_res = abs(float(df(mid_c)) - secant_slope)
-            if not (np.isfinite(model_res) and np.isfinite(mid_res)):
+            grid_res = abs(float(df(grid_c)) - secant_slope)
+            if not (np.isfinite(model_res) and np.isfinite(mid_res) and np.isfinite(grid_res)):
                 continue
 
             rows.append({
@@ -195,41 +221,52 @@ def evaluate_on_unseen(net: nn.Module):
                 "model_rel_c": round(pred_rel, 5),
                 "model_rel_err": model_rel_err,
                 "midpoint_rel_err": mid_rel_err,
+                "grid10_rel_err": grid_rel_err,
                 "model_abs_err": model_abs_err,
                 "midpoint_abs_err": mid_abs_err,
                 "model_residual": model_res,
                 "midpoint_residual": mid_res,
+                "grid10_residual": grid_res,
                 "model_beats_midpoint": model_rel_err < mid_rel_err,
+                "model_beats_grid10": model_rel_err < grid_rel_err,
             })
         except Exception:
             continue
 
     n = len(rows)
     assert n > 0, "No unseen test samples evaluated."
-    ood_families = {"hyperbolic", "inv_trig"}
+    ood_families = {"ood"}
 
     def _agg(subset):
         if not subset:
             return None
         m_r = np.array([r["model_rel_err"] for r in subset])
         b_r = np.array([r["midpoint_rel_err"] for r in subset])
+        g_r = np.array([r["grid10_rel_err"] for r in subset])
         m_a = np.array([r["model_abs_err"] for r in subset])
         b_a = np.array([r["midpoint_abs_err"] for r in subset])
         m_res = np.array([r["model_residual"] for r in subset])
         b_res = np.array([r["midpoint_residual"] for r in subset])
-        wins_s = sum(1 for r in subset if r["model_beats_midpoint"])
+        g_res = np.array([r["grid10_residual"] for r in subset])
+        wins_m = sum(1 for r in subset if r["model_beats_midpoint"])
+        wins_g = sum(1 for r in subset if r["model_beats_grid10"])
         return {
             "n": len(subset),
             "model_relative_mae": round(float(np.mean(m_r)), 5),
             "model_relative_rmse": round(float(np.sqrt(np.mean(m_r**2))), 5),
             "midpoint_relative_mae": round(float(np.mean(b_r)), 5),
             "midpoint_relative_rmse": round(float(np.sqrt(np.mean(b_r**2))), 5),
+            "grid10_relative_mae": round(float(np.mean(g_r)), 5),
+            "grid10_relative_rmse": round(float(np.sqrt(np.mean(g_r**2))), 5),
             "model_absolute_mae": round(float(np.mean(m_a)), 5),
             "midpoint_absolute_mae": round(float(np.mean(b_a)), 5),
             "model_median_residual": round(float(np.median(m_res)), 5),
             "midpoint_median_residual": round(float(np.median(b_res)), 5),
+            "grid10_median_residual": round(float(np.median(g_res)), 5),
             "mae_reduction_vs_midpoint_pct": round(float((1 - np.mean(m_r) / np.mean(b_r)) * 100), 2),
-            "win_rate_vs_midpoint_pct": round(float(wins_s / len(subset) * 100), 1),
+            "mae_reduction_vs_grid10_pct": round(float((1 - np.mean(m_r) / np.mean(g_r)) * 100), 2),
+            "win_rate_vs_midpoint_pct": round(float(wins_m / len(subset) * 100), 1),
+            "win_rate_vs_grid10_pct": round(float(wins_g / len(subset) * 100), 1),
         }
 
     overall = _agg(rows)
@@ -240,13 +277,14 @@ def evaluate_on_unseen(net: nn.Module):
         "n_unseen_functions": overall["n"],
         **{k: v for k, v in overall.items() if k != "n"},
         "note": (
-            "Held-out expressions are mostly from familiar training families "
-            "(poly, exp, log, trig, rational, radical, mixed), plus 3 out-of-distribution "
-            "families (tanh, sinh, atan) never sampled during training."
+            "Split reports held-out expressions from familiar training families "
+            "(poly, exp, log, trig, rational, radical, mixed) separately from "
+            "20 out-of-distribution (OOD) functions (tanh, sinh, cosh, atan, asin, "
+            "acos, sigmoid, Gaussian, softplus, smooth |x|, entropy, Fresnel-like chirp)."
         ),
         "breakdown": {
             "held_out_familiar_families": in_family,
-            "ood_families_tanh_sinh_atan": ood,
+            "ood_unseen_families": ood,
         },
         "sample_results": [
             {
@@ -257,6 +295,7 @@ def evaluate_on_unseen(net: nn.Module):
                 "model_rel_c": r["model_rel_c"],
                 "model_rel_err": round(r["model_rel_err"], 4),
                 "midpoint_rel_err": round(r["midpoint_rel_err"], 4),
+                "grid10_rel_err": round(r["grid10_rel_err"], 4),
             }
             for r in rows[:10]
         ],

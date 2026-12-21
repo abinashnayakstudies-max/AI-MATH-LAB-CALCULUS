@@ -90,6 +90,10 @@ test("clientCalculateConvolution matches continuous and discrete math", () => {
 
   const disc = clientCalculateConvolution("rect", "rect", "discrete", 2);
   assert.equal(disc.instant_value, 3);
+
+  const custom = clientCalculateConvolution("custom", "custom", "continuous", 0, "rect(t/2)", "rect(t/2)");
+  assert.equal(custom.success, true);
+  assert.ok(Math.abs(custom.instant_value - 2.0) < 0.2);
 });
 
 test("clientCalculateFourier and clientAnalyzeLTI return valid LaTeX", () => {

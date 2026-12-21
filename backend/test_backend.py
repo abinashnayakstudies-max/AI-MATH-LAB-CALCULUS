@@ -187,6 +187,58 @@ def test_security_and_limits():
             pass
     print("[PASS] Security: safe_eval_signal_expression raises ValueError on unsafe inputs")
 
+def test_edge_cases_and_custom_convolution():
+    # Invalid bounds a >= b
+    r_bad = client.post("/mvt", json={"expression": "x^2", "a": 3.0, "b": 1.0})
+    assert r_bad.status_code == 200
+    assert "error" in r_bad.json()
+    print("[PASS] Edge case: MVT rejects a >= b")
+
+    # Constant function (no variation) should not crash
+    r_const = client.post("/mvt", json={"expression": "5", "a": 0.0, "b": 2.0})
+    assert r_const.status_code == 200
+    assert "canonical_c" in r_const.json() or "error" in r_const.json()
+    print("[PASS] Edge case: MVT handles constant function without 500")
+
+    # Discontinuous 1/x on [-1, 1] handled safely without 500
+    r_disc = client.post("/mvt", json={"expression": "1/x", "a": -1.0, "b": 1.0})
+    assert r_disc.status_code == 200
+    assert "canonical_c" in r_disc.json() or "error" in r_disc.json()
+    print("[PASS] Edge case: MVT handles discontinuous 1/x safely")
+
+    # Non-differentiable abs(x) on [-1, 1] handled safely without 500
+    r_abs = client.post("/mvt", json={"expression": "abs(x)", "a": -1.0, "b": 1.0})
+    assert r_abs.status_code == 200
+    assert "canonical_c" in r_abs.json() or "error" in r_abs.json()
+    print("[PASS] Edge case: MVT handles non-differentiable abs(x) safely")
+
+    # Custom convolution expressions via safe AST
+    r_cc = client.post("/signals/convolution", json={
+        "preset_x": "custom",
+        "preset_h": "custom",
+        "custom_x": "rect(t/2)",
+        "custom_h": "rect(t/2)",
+        "domain": "continuous",
+        "current_shift": 0.0
+    })
+    assert r_cc.status_code == 200
+    cc = r_cc.json()
+    assert cc["success"] is True
+    assert abs(cc["instant_value"] - 2.0) < 0.2
+    print(f"[PASS] Custom AST Convolution rect(t/2)*rect(t/2): instant={cc['instant_value']}")
+
+    # Malicious custom convolution rejected safely
+    r_mc = client.post("/signals/convolution", json={
+        "preset_x": "custom",
+        "preset_h": "rect",
+        "custom_x": "__import__('os').system('echo PWNED')",
+        "domain": "continuous",
+        "current_shift": 0.0
+    })
+    assert r_mc.status_code == 200
+    assert "error" in r_mc.json()
+    print("[PASS] Security: malicious custom convolution payload safely rejected")
+
 def test_signals_fourier():
     r = client.post("/signals/fourier", json={"waveform": "square", "harmonics": 5, "fundamental_freq": 1.0, "amplitude": 1.0})
     assert r.status_code == 200
@@ -211,4 +263,5 @@ if __name__ == "__main__":
     test_signals_fourier()
     test_practice_mode()
     test_security_and_limits()
-    print("\nALL BACKEND UNIT TESTS (CALCULUS + SIGNALS + FOURIER + LTI + PRACTICE + SECURITY) PASSED WITH 100% SUCCESS!")
+    test_edge_cases_and_custom_convolution()
+    print("\nALL BACKEND UNIT TESTS (CALCULUS + SIGNALS + FOURIER + LTI + PRACTICE + SECURITY + EDGE CASES) PASSED WITH 100% SUCCESS!")
