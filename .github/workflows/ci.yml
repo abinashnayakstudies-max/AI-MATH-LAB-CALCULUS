@@ -37,7 +37,7 @@ jobs:
                   tags = sorted(set(re.findall(r"<([A-Z][A-Za-z0-9_]*)", src)))
                   miss = [
                       t for t in tags
-                      if not re.search(rf"(?:function\s+{t}\b|class\s+{t}\b|const\s+{t}\b|import\s+\{{[^}}]*\b{t}\b|import\s+{t}\b|\bas\s+{t}\b|:\s*{t}Prop\b)", src)
+                      if not re.search(rf"(?:function\s+{t}\b|class\s+{t}\b|const\s+{t}\b|import\s+(?:\w+\s*,\s*)?\{{[^}}]*\b{t}\b|import\s+{t}\b|\bas\s+{t}\b|:\s*{t}Prop\b)", src)
                       and not (fn == "SpeedTangentsArena.jsx" and t == "MathFormula")
                   ]
                   hooks = sorted(set(re.findall(r"\b(useState|useEffect|useRef|useMemo|useCallback)\s*\(", src)))
