@@ -44,7 +44,9 @@ import {
   User,
   Search,
   PenTool,
-  Copy
+  Copy,
+  Volume2,
+  VolumeX
 } from "lucide-react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -55,7 +57,22 @@ import { WebAudioDSP } from "./WebAudioDSP.jsx";
 import { MultivariableVisualizer } from "./MultivariableVisualizer.jsx";
 import { ExportReportModal } from "./ExportReportModal.jsx";
 import { SpeedTangentsArena } from "./SpeedTangentsArena.jsx";
-import { clientEvaluateMVT, clientCalculateRiemann, clientGenerateSignal, clientSolveCopilotQuery, clientCalculateFourier, clientAnalyzeLTI, RANDOM_SIGNAL_PRESETS } from "./clientMathEngine.js";
+import { PoleZeroBodeLab } from "./PoleZeroBodeLab.jsx";
+import {
+  clientEvaluateMVT,
+  clientCalculateRiemann,
+  clientGenerateSignal,
+  clientSolveCopilotQuery,
+  clientCalculateFourier,
+  clientAnalyzeLTI,
+  clientCalculateCalculus,
+  clientCalculateTaylor,
+  clientCalculateLimit,
+  clientCalculateCriticalPoints,
+  clientEvaluateFunctionValue,
+  clientCalculateConvolution,
+  RANDOM_SIGNAL_PRESETS
+} from "./clientMathEngine.js";
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
 import { CURATED_PROBLEMS, generateDynamicProblem } from "./curatedProblems.js";
 import { Toaster, toast } from "./sonner.jsx";
@@ -1687,16 +1704,16 @@ function SignalExplorer() {
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={toggleFourierAudio}
+          onClick={toggleSignalAudio}
           style={{
             marginTop: "8px",
             width: "100%",
-            borderColor: isPlayingAudio ? "var(--accent)" : undefined,
-            color: isPlayingAudio ? "var(--accent)" : undefined
+            borderColor: isPlayingAudio ? "var(--accent-crimson)" : undefined,
+            color: isPlayingAudio ? "var(--accent-crimson)" : undefined
           }}
         >
           <Volume2 size={15} />
-          <span>{isPlayingAudio ? "⏹ Stop Sound" : "🔊 Listen to Waveform (Web Audio)"}</span>
+          <span>{isPlayingAudio ? "Stop Signal Audio" : "Listen to Waveform (Web Audio)"}</span>
         </button>
       </aside>
 
@@ -1801,7 +1818,11 @@ function ConvolutionVisualizer() {
 
   const computeConv = useCallback(async (shiftVal) => {
     setConvLoading(true);
+    const local = clientCalculateConvolution(presetX, presetH, domain, shiftVal);
+    if (local) setConvResult(local);
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
       const response = await fetch(`${API}/signals/convolution`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1810,12 +1831,16 @@ function ConvolutionVisualizer() {
           preset_h: presetH,
           domain: domain,
           current_shift: Number(shiftVal)
-        })
+        }),
+        signal: controller.signal
       });
-      const data = await response.json();
-      setConvResult(data);
+      clearTimeout(timeoutId);
+      if (response.ok) {
+        const data = await response.json();
+        if (data && !data.error) setConvResult(data);
+      }
     } catch {
-      setConvResult({ error: "Convolution service connection error." });
+      if (!local) setConvResult({ error: "Convolution service connection error." });
     } finally {
       setConvLoading(false);
     }
@@ -4091,7 +4116,8 @@ function AppSidebar({
     { id: "explorer", label: "Signal Explorer", code: "07", icon: Activity },
     { id: "convolution", label: "Convolution Lab", code: "08", icon: RotateCcw },
     { id: "lti", label: "LTI System Analyzer", code: "09", icon: CheckCircle2 },
-    { id: "fourier", label: "Fourier Analysis", code: "10", icon: Waves }
+    { id: "fourier", label: "Fourier Analysis", code: "10", icon: Waves },
+    { id: "polezero", label: "Pole-Zero & Bode", code: "12", icon: Radio }
   ];
 
   return (
@@ -4290,7 +4316,8 @@ function AppNavbar({
         explorer: "Module 07 · Waveform Dynamics",
         convolution: "Module 08 · Convolution Visualizer",
         lti: "Module 09 · LTI System Analyzer",
-        fourier: "Module 10 · Fourier Analysis Lab"
+        fourier: "Module 10 · Fourier Analysis Lab",
+        polezero: "Module 12 · Pole-Zero & Bode Lab"
       };
       return { pillar: "Signals & Systems", module: names[signalsTab] || "Lab" };
     }
@@ -4811,6 +4838,7 @@ function parseHash() {
   if (hash.startsWith("signals/convolution")) return { domain: "signals", signalsTab: "convolution" };
   if (hash.startsWith("signals/lti")) return { domain: "signals", signalsTab: "lti" };
   if (hash.startsWith("signals/fourier")) return { domain: "signals", signalsTab: "fourier" };
+  if (hash.startsWith("signals/polezero")) return { domain: "signals", signalsTab: "polezero" };
   if (hash.startsWith("signals")) return { domain: "signals", signalsTab: "explorer" };
   if (hash.startsWith("copilot") || hash.startsWith("chat") || hash.startsWith("ai")) return { domain: "copilot" };
   if (hash.startsWith("practice") || hash.startsWith("solver")) return { domain: "practice" };
@@ -5003,24 +5031,36 @@ function App() {
   const calculateCalculus = useCallback(async () => {
     if (!calculusExpression.trim()) return;
     setCalculusLoading(true);
+    const local = clientCalculateCalculus(calculusExpression, calculusOperation, calculusOrder, calculusA, calculusB);
+    if (local && !local.error) setCalculusResult(local);
     const payload = { expression: calculusExpression, operation: calculusOperation, order: Number(calculusOrder) };
     if (calculusOperation === "definite_integral") {
       payload.a = Number(calculusA);
       payload.b = Number(calculusB);
     }
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
       const response = await fetch(`${API}/calculus`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: controller.signal
       });
-      const data = await response.json();
-      setCalculusResult(data);
-      if (data && !data.error) {
-        toast.success("Calculus Computed", { description: `Derived exact expressions for ${calculusExpression}.` });
+      clearTimeout(timeoutId);
+      if (response.ok) {
+        const data = await response.json();
+        if (data && !data.error) {
+          setCalculusResult(data);
+          toast.success("Calculus Computed", { description: `Derived exact expressions for ${calculusExpression}.` });
+        } else if (!local || local.error) {
+          setCalculusResult(data);
+        }
       }
     } catch {
-      setCalculusResult({ error: "Calculus service connection error." });
+      if (!local || local.error) {
+        setCalculusResult({ error: "Calculus service connection error." });
+      }
     } finally {
       setCalculusLoading(false);
     }
@@ -5029,7 +5069,11 @@ function App() {
   const calculateTaylor = useCallback(async () => {
     if (!taylorExpression.trim()) return;
     setTaylorLoading(true);
+    const local = clientCalculateTaylor(taylorExpression, taylorPoint, taylorOrder);
+    if (local && !local.error) setTaylorResult(local);
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
       const response = await fetch(`${API}/taylor`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -5037,15 +5081,21 @@ function App() {
           expression: taylorExpression,
           point: Number(taylorPoint),
           order: Number(taylorOrder)
-        })
+        }),
+        signal: controller.signal
       });
-      const data = await response.json();
-      setTaylorResult(data);
-      if (data && !data.error) {
-        toast.success("Taylor Series Generated", { description: `Order ${taylorOrder} polynomial expansion centered at a=${taylorPoint}.` });
+      clearTimeout(timeoutId);
+      if (response.ok) {
+        const data = await response.json();
+        if (data && !data.error) {
+          setTaylorResult(data);
+          toast.success("Taylor Series Generated", { description: `Order ${taylorOrder} polynomial expansion centered at a=${taylorPoint}.` });
+        }
       }
     } catch {
-      setTaylorResult({ error: "Taylor expansion service connection error." });
+      if (!local || local.error) {
+        setTaylorResult({ error: "Taylor expansion service connection error." });
+      }
     } finally {
       setTaylorLoading(false);
     }
@@ -5101,7 +5151,11 @@ function App() {
   const calculateLimit = useCallback(async () => {
     if (!limitExpression.trim()) return;
     setLimitLoading(true);
+    const local = clientCalculateLimit(limitExpression, limitPoint, limitOperation, limitDirection);
+    if (local && !local.error) setLimitResult(local);
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
       const response = await fetch(`${API}/limits`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -5110,15 +5164,21 @@ function App() {
           point: limitPoint,
           operation: limitOperation,
           direction: limitDirection
-        })
+        }),
+        signal: controller.signal
       });
-      const data = await response.json();
-      setLimitResult(data);
-      if (data && !data.error) {
-        toast.success("Limit Computed", { description: `Approaching x → ${limitPoint} (${limitOperation}).` });
+      clearTimeout(timeoutId);
+      if (response.ok) {
+        const data = await response.json();
+        if (data && !data.error) {
+          setLimitResult(data);
+          toast.success("Limit Computed", { description: `Approaching x → ${limitPoint} (${limitOperation}).` });
+        }
       }
     } catch {
-      setLimitResult({ error: "Limits calculation connection error." });
+      if (!local || local.error) {
+        setLimitResult({ error: "Limits calculation connection error." });
+      }
     } finally {
       setLimitLoading(false);
     }
@@ -5129,19 +5189,29 @@ function App() {
     const upper = Number(criticalB);
     if (!criticalExpression.trim() || lower >= upper) return;
     setCriticalLoading(true);
+    const local = clientCalculateCriticalPoints(criticalExpression, lower, upper);
+    if (local && !local.error) setCriticalResult(local);
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
       const response = await fetch(`${API}/critical-points`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expression: criticalExpression, a: lower, b: upper })
+        body: JSON.stringify({ expression: criticalExpression, a: lower, b: upper }),
+        signal: controller.signal
       });
-      const data = await response.json();
-      setCriticalResult(data);
-      if (data && !data.error) {
-        toast.success("Extrema Analyzed", { description: `Found ${data.critical_points?.length || 0} critical points on [${criticalA}, ${criticalB}].` });
+      clearTimeout(timeoutId);
+      if (response.ok) {
+        const data = await response.json();
+        if (data && !data.error) {
+          setCriticalResult(data);
+          toast.success("Extrema Analyzed", { description: `Found ${data.critical_points?.length || 0} critical points on [${criticalA}, ${criticalB}].` });
+        }
       }
     } catch {
-      setCriticalResult({ error: "Critical points service connection error." });
+      if (!local || local.error) {
+        setCriticalResult({ error: "Critical points service connection error." });
+      }
     } finally {
       setCriticalLoading(false);
     }
@@ -5164,16 +5234,26 @@ function App() {
 
   async function findValue() {
     setValueLoading(true);
+    const local = clientEvaluateFunctionValue(expression, valueX);
+    if (local && !local.error) setValueResult(local);
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
       const r = await fetch(`${API}/function-value`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expression, x: Number(valueX) })
+        body: JSON.stringify({ expression, x: Number(valueX) }),
+        signal: controller.signal
       });
-      const data = await r.json();
-      setValueResult(data);
+      clearTimeout(timeoutId);
+      if (r.ok) {
+        const data = await r.json();
+        if (data && !data.error) setValueResult(data);
+      }
     } catch {
-      setValueResult({ error: "Function Value Finder is currently unavailable." });
+      if (!local || local.error) {
+        setValueResult({ error: "Function Value Finder is currently unavailable." });
+      }
     } finally {
       setValueLoading(false);
     }
@@ -6103,16 +6183,20 @@ function App() {
               <span className="section-code">
                 {signalsTab === "explorer" && "PILLAR 02 · MODULE 07 · WAVEFORMS"}
                 {signalsTab === "convolution" && "PILLAR 02 · MODULE 08 · DYNAMICS"}
+                {signalsTab === "polezero" && "PILLAR 02 · MODULE 12 · s-PLANE & BODE"}
               </span>
               <h1>
                 {signalsTab === "explorer" && "Signal Explorer & Continuous/Discrete Transformations"}
                 {signalsTab === "convolution" && "Convolution Visualizer (Continuous & Discrete)"}
+                {signalsTab === "polezero" && "Interactive Pole-Zero Map & Bode Analyzer"}
               </h1>
               <p>
                 {signalsTab === "explorer" &&
                   "Explore standard continuous-time t and discrete-time n stem waveforms, energy metrics, and fundamental transformations y(t) = A·x(a(t - t₀))."}
                 {signalsTab === "convolution" &&
                   "Step-by-step interactive folding, sliding kernel, overlap product area, and accumulated output for continuous integrals and discrete sums."}
+                {signalsTab === "polezero" &&
+                  "Drag poles and zeros across the complex s-plane to test BIBO stability, inspect Bode magnitude/phase curves, and view live impulse and step responses."}
               </p>
             </div>
             <div className="formula">
@@ -6122,6 +6206,9 @@ function App() {
               {signalsTab === "convolution" && (
                 <MathFormula tex="y(t) = \int_{-\infty}^{\infty} x(\tau) h(t - \tau) d\tau \quad \iff \quad y[n] = \sum_k x[k] h[n - k]" />
               )}
+              {signalsTab === "polezero" && (
+                <MathFormula tex="H(s) = K \frac{\prod (s - z_m)}{\prod (s - p_k)} \quad (\text{Stable iff } \operatorname{Re}(p_k) < 0)" />
+              )}
             </div>
           </section>
 
@@ -6130,6 +6217,7 @@ function App() {
             {signalsTab === "convolution" && <ConvolutionVisualizer />}
             {signalsTab === "lti" && <LTIAnalyzer />}
             {signalsTab === "fourier" && <FourierLab />}
+            {signalsTab === "polezero" && <PoleZeroBodeLab />}
           </ErrorBoundary>
         </>
       )}

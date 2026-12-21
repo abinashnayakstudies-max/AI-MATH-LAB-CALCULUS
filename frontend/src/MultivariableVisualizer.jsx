@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Compass, Sparkles, Layers, Sliders, Play, RotateCcw, Crosshair, ArrowUpRight } from "lucide-react";
 import { toast } from "./sonner.jsx";
+import { VectorFieldFlowLab } from "./VectorFieldFlowLab.jsx";
 
 /**
  * MultivariableVisualizer Component
@@ -53,6 +54,7 @@ export function MultivariableVisualizer({ MathFormula: MathFormulaProp }) {
   const mountRef = useRef(null);
 
   const [surfaceType, setSurfaceType] = useState("saddle");
+  const [labMode, setLabMode] = useState("surface"); // "surface" | "flow"
   const [customExpr, setCustomExpr] = useState("sin(x) * cos(y)");
   const [x0, setX0] = useState(0.6);
   const [y0, setY0] = useState(0.4);
@@ -177,6 +179,7 @@ export function MultivariableVisualizer({ MathFormula: MathFormulaProp }) {
 
   // 3D Three.js Scene Setup & Render
   useEffect(() => {
+    if (labMode !== "surface") return;
     const mount = mountRef.current;
     if (!mount) return;
     while (mount.firstChild) mount.removeChild(mount.firstChild);
@@ -396,7 +399,7 @@ export function MultivariableVisualizer({ MathFormula: MathFormulaProp }) {
     } catch (err) {
       console.error("Three.js setup error in MultivariableVisualizer:", err);
     }
-  }, [activeSurface, rawFn, x0, y0, z0, fx, fy, gradMag, showTangentPlane, showGradient, showContours, showVectorField, wireframe, colorTheme]);
+  }, [labMode, activeSurface, rawFn, x0, y0, z0, fx, fy, gradMag, showTangentPlane, showGradient, showContours, showVectorField, wireframe, colorTheme]);
 
   const handleSelectPreset = (key) => {
     setSurfaceType(key);
@@ -412,14 +415,37 @@ export function MultivariableVisualizer({ MathFormula: MathFormulaProp }) {
           <span className="section-code">PILLAR 01 · MODULE 11 · 3D VECTOR CALCULUS</span>
           <h1>Multivariable Calculus &amp; 3D Vector Fields</h1>
           <p>
-            Explore arbitrary 3D surfaces $z = f(x, y)$, analytical tangent planes $T_p S$, level curves, and steepest gradient vectors $\nabla f$.
+            Explore arbitrary 3D surfaces z = f(x, y), tangent planes TₚS, level curves, steepest gradient vectors ∇f, and live particle flow fields with curl &amp; divergence.
           </p>
+          <div style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
+            <button
+              type="button"
+              className={`filter-btn ${labMode === "surface" ? "active" : ""}`}
+              onClick={() => setLabMode("surface")}
+            >
+              3D Scalar Surface z = f(x, y)
+            </button>
+            <button
+              type="button"
+              className={`filter-btn ${labMode === "flow" ? "active" : ""}`}
+              onClick={() => setLabMode("flow")}
+            >
+              Vector Field Particle Flow F(x, y)
+            </button>
+          </div>
         </div>
         <div className="formula">
-          <MathFormula tex="\nabla f(x, y) = \left\langle \frac{\partial f}{\partial x}, \frac{\partial f}{\partial y} \right\rangle \quad \perp \quad \text{Contour Level Curves}" />
+          {labMode === "surface" ? (
+            <MathFormula tex="\nabla f(x, y) = \left\langle \frac{\partial f}{\partial x}, \frac{\partial f}{\partial y} \right\rangle \quad \perp \quad \text{Contour Level Curves}" />
+          ) : (
+            <MathFormula tex="\nabla \cdot \mathbf{F} = P_x + Q_y \qquad (\nabla \times \mathbf{F})_z = Q_x - P_y" />
+          )}
         </div>
       </section>
 
+      {labMode === "flow" ? (
+        <VectorFieldFlowLab />
+      ) : (
       <div className="workspace" style={{ display: "grid", gridTemplateColumns: "330px 1fr 340px", gap: "20px" }}>
         {/* Left Controls Panel */}
         <aside className="controls panel">
@@ -427,7 +453,7 @@ export function MultivariableVisualizer({ MathFormula: MathFormulaProp }) {
             <span>11</span>
             <div>
               <h2>Surface Selector</h2>
-              <p>Choose preset or enter arbitrary $f(x, y)$.</p>
+              <p>Choose preset or enter arbitrary f(x, y).</p>
             </div>
           </div>
 
@@ -646,11 +672,12 @@ export function MultivariableVisualizer({ MathFormula: MathFormulaProp }) {
           <div className="detected" style={{ marginTop: "16px" }}>
             <span>GEOMETRIC INTUITION</span>
             <p style={{ fontSize: "12px", color: "var(--text-dim)", lineHeight: "1.6", marginTop: "4px" }}>
-              The gradient vector \u2207f always points perpendicular to the level curve f(x, y) = c, in the direction of steepest ascent. Its magnitude equals the maximum directional derivative |\u2207f|!
+              The gradient vector ∇f always points perpendicular to the level curve f(x, y) = c, in the direction of steepest ascent. Its magnitude equals the maximum directional derivative |∇f|!
             </p>
           </div>
         </aside>
       </div>
+      )}
     </div>
   );
 }
