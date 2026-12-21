@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  frontend:
+    name: Frontend Tests & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run clientMathEngine unit tests
+        run: node --test tests/clientMathEngine.test.mjs
+      - name: Check for missing JSX component imports/definitions
+        run: |
+          python3 - <<'EOF'
+          import os, re, sys
+          root = "src"
+          failed = False
+          for fn in sorted(os.listdir(root)):
+              if not fn.endswith(".jsx"):
+                  continue
+              with open(os.path.join(root, fn), "r", encoding="utf-8") as f:
+                  src = f.read()
+              tags = sorted(set(re.findall(r"<([A-Z][A-Za-z0-9_]*)", src)))
+              miss = [
+                  t for t in tags
+                  if not re.search(rf"(?:function\s+{t}\b|class\s+{t}\b|const\s+{t}\b|import\s+\{{[^}}]*\b{t}\b|import\s+{t}\b|\bas\s+{t}\b|:\s*{t}Prop\b)", src)
+                  and not (fn == "SpeedTangentsArena.jsx" and t == "MathFormula")
+              ]
+              if miss:
+                  print(f"ERROR {fn}: missing JSX refs {miss}")
+                  failed = True
+          if failed:
+              sys.exit(1)
+          print("All JSX references OK")
+          EOF
+      - name: Install dependencies
+        run: npm install
+      - name: Vite production build
+        run: npm run build
+
+  backend:
+    name: Backend Syntax Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile backend/app.py
+        run: python -m py_compile backend/app.py

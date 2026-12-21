@@ -2954,80 +2954,6 @@ function FourierLab() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
-  const audioCtxRef = useRef(null);
-
-  const toggleFourierAudio = useCallback(() => {
-    try {
-      if (isPlayingAudio && audioCtxRef.current) {
-        audioCtxRef.current.close();
-        audioCtxRef.current = null;
-        setIsPlayingAudio(false);
-        toast.info("Fourier audio synthesis stopped");
-        return;
-      }
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContext) {
-        toast.error("Web Audio API not supported in this browser");
-        return;
-      }
-      const ctx = new AudioContext();
-      audioCtxRef.current = ctx;
-      const baseFreq = 220; // 220Hz A3 note for audible acoustic demonstration
-      const masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(0.15, ctx.currentTime);
-      masterGain.connect(ctx.destination);
-
-      // Add harmonic oscillators based on current waveform and harmonics
-      const nHarm = Math.max(1, Math.min(25, Number(harmonics) || 5));
-      if (waveform === "square") {
-        for (let k = 1; k <= 2 * nHarm - 1; k += 2) {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.frequency.setValueAtTime(baseFreq * k, ctx.currentTime);
-          const ampK = (4 / (Math.PI * k));
-          gain.gain.setValueAtTime(ampK * 0.5, ctx.currentTime);
-          osc.connect(gain);
-          gain.connect(masterGain);
-          osc.start();
-        }
-      } else if (waveform === "sawtooth") {
-        for (let n = 1; n <= nHarm; n++) {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.frequency.setValueAtTime(baseFreq * n, ctx.currentTime);
-          const ampN = (2 / (Math.PI * n));
-          gain.gain.setValueAtTime(ampN * 0.4, ctx.currentTime);
-          osc.connect(gain);
-          gain.connect(masterGain);
-          osc.start();
-        }
-      } else {
-        // Pure / Triangle
-        const osc = ctx.createOscillator();
-        osc.type = waveform === "triangle" ? "triangle" : "sine";
-        osc.frequency.setValueAtTime(baseFreq, ctx.currentTime);
-        osc.connect(masterGain);
-        osc.start();
-      }
-
-      setIsPlayingAudio(true);
-      toast.success(`Playing ${waveform} wave with ${harmonics} Fourier harmonics at 220Hz!`);
-    } catch (err) {
-      toast.error("Audio initialization failed: " + err.message);
-      setIsPlayingAudio(false);
-    }
-  }, [isPlayingAudio, waveform, harmonics]);
-
-  // Clean up audio on unmount
-  useEffect(() => {
-    return () => {
-      if (audioCtxRef.current) {
-        try { audioCtxRef.current.close(); } catch {}
-      }
-    };
-  }, []);
-
   const calculateFourier = useCallback(async (wf, nHarm, f0, amp) => {
     setLoading(true);
     const local = clientCalculateFourier(wf, nHarm, f0, amp);
@@ -4291,6 +4217,7 @@ function AppSidebar({
 function AppNavbar({
   onOpenExport,
   onTogglePresentation,
+  onShareLink,
   domainMode,
   activePage,
   signalsTab,
@@ -4359,6 +4286,16 @@ function AppNavbar({
       </div>
 
       <div className="navbar-right">
+        <button
+          type="button"
+          className="navbar-quick-btn"
+          onClick={onShareLink}
+          title="Copy shareable link with active formula and bounds"
+        >
+          <Copy size={14} />
+          <span>Share</span>
+        </button>
+
         <button
           type="button"
           className="navbar-quick-btn"
@@ -4832,25 +4769,36 @@ function FloatingAICopilot({ onNavigate }) {
 
 
 function parseHash() {
-  if (typeof window === "undefined") return { domain: "home" };
-  const hash = window.location.hash.replace(/^#\/?/, "").toLowerCase();
-  if (!hash || hash === "home") return { domain: "home" };
-  if (hash.startsWith("signals/convolution")) return { domain: "signals", signalsTab: "convolution" };
-  if (hash.startsWith("signals/lti")) return { domain: "signals", signalsTab: "lti" };
-  if (hash.startsWith("signals/fourier")) return { domain: "signals", signalsTab: "fourier" };
-  if (hash.startsWith("signals/polezero")) return { domain: "signals", signalsTab: "polezero" };
-  if (hash.startsWith("signals")) return { domain: "signals", signalsTab: "explorer" };
-  if (hash.startsWith("copilot") || hash.startsWith("chat") || hash.startsWith("ai")) return { domain: "copilot" };
-  if (hash.startsWith("practice") || hash.startsWith("solver")) return { domain: "practice" };
-  if (hash.startsWith("about")) return { domain: "about" };
-  if (hash.startsWith("mvt")) return { domain: "calculus", page: "mvt" };
-  if (hash.startsWith("calculus")) return { domain: "calculus", page: "calculus" };
-  if (hash.startsWith("taylor")) return { domain: "calculus", page: "taylor" };
-  if (hash.startsWith("riemann")) return { domain: "calculus", page: "riemann" };
-  if (hash.startsWith("critical")) return { domain: "calculus", page: "critical" };
-  if (hash.startsWith("multivariable") || hash.startsWith("vector")) return { domain: "calculus", page: "multivariable" };
-  if (hash.startsWith("limits")) return { domain: "calculus", page: "limits" };
-  return { domain: "home" };
+  if (typeof window === "undefined") return { domain: "home", params: {} };
+  const raw = window.location.hash.replace(/^#\/?/, "");
+  const [pathPart, queryPart] = raw.split("?");
+  const hash = (pathPart || "").toLowerCase();
+  const params = {};
+  if (queryPart) {
+    try {
+      const sp = new URLSearchParams(queryPart);
+      if (sp.has("expr")) params.expr = sp.get("expr");
+      if (sp.has("a")) params.a = sp.get("a");
+      if (sp.has("b")) params.b = sp.get("b");
+    } catch {}
+  }
+  if (!hash || hash === "home") return { domain: "home", params };
+  if (hash.startsWith("signals/convolution")) return { domain: "signals", signalsTab: "convolution", params };
+  if (hash.startsWith("signals/lti")) return { domain: "signals", signalsTab: "lti", params };
+  if (hash.startsWith("signals/fourier")) return { domain: "signals", signalsTab: "fourier", params };
+  if (hash.startsWith("signals/polezero")) return { domain: "signals", signalsTab: "polezero", params };
+  if (hash.startsWith("signals")) return { domain: "signals", signalsTab: "explorer", params };
+  if (hash.startsWith("copilot") || hash.startsWith("chat") || hash.startsWith("ai")) return { domain: "copilot", params };
+  if (hash.startsWith("practice") || hash.startsWith("solver")) return { domain: "practice", params };
+  if (hash.startsWith("about")) return { domain: "about", params };
+  if (hash.startsWith("mvt")) return { domain: "calculus", page: "mvt", params };
+  if (hash.startsWith("calculus")) return { domain: "calculus", page: "calculus", params };
+  if (hash.startsWith("taylor")) return { domain: "calculus", page: "taylor", params };
+  if (hash.startsWith("riemann")) return { domain: "calculus", page: "riemann", params };
+  if (hash.startsWith("critical")) return { domain: "calculus", page: "critical", params };
+  if (hash.startsWith("multivariable") || hash.startsWith("vector")) return { domain: "calculus", page: "multivariable", params };
+  if (hash.startsWith("limits")) return { domain: "calculus", page: "limits", params };
+  return { domain: "home", params };
 }
 
 function App() {
@@ -4869,15 +4817,20 @@ function App() {
     setDomainMode(domain);
     if (domain === "calculus" && sub) setActivePage(sub);
     if (domain === "signals" && sub) setSignalsTab(sub);
-    if (formula && typeof setExpression === "function") {
-      setExpression(formula);
+    if (formula) {
+      if (sub === "calculus") setCalculusExpression(formula);
+      else if (sub === "taylor") setTaylorExpression(formula);
+      else if (sub === "riemann") setRiemannExpression(formula);
+      else if (sub === "critical") setCriticalExpression(formula);
+      else if (sub === "limits") setLimitExpression(formula);
+      else setExpression(formula);
       toast.info(`Pre-loaded formula: ${formula}`);
     }
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Sync URL hash with active mode and tab
+  // Sync URL hash with active mode and tab (preserving query params on initial deep link)
   useEffect(() => {
     let target = "";
     if (domainMode === "home") target = `#/home`;
@@ -4886,7 +4839,8 @@ function App() {
     else if (domainMode === "practice") target = `#/practice`;
     else if (domainMode === "about") target = `#/about`;
     else target = `#/${activePage}`;
-    if (window.location.hash !== target) {
+    const currentPath = window.location.hash.split("?")[0];
+    if (currentPath !== target) {
       window.history.replaceState(null, "", target);
     }
   }, [domainMode, signalsTab, activePage]);
@@ -4903,10 +4857,11 @@ function App() {
     return () => window.removeEventListener("hashchange", handleHash);
   }, []);
 
-  // MVT Explorer state
-  const [expression, setExpression] = useState("x^2");
-  const [a, setA] = useState("-2");
-  const [b, setB] = useState("3");
+  // MVT Explorer state (hydrated from URL deep-link params when present)
+  const ip = initialRoute.params || {};
+  const [expression, setExpression] = useState(initialRoute.page === "mvt" && ip.expr ? ip.expr : "x^2");
+  const [a, setA] = useState(initialRoute.page === "mvt" && ip.a ? ip.a : "-2");
+  const [b, setB] = useState(initialRoute.page === "mvt" && ip.b ? ip.b : "3");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [valueX, setValueX] = useState("1");
@@ -4914,42 +4869,42 @@ function App() {
   const [valueLoading, setValueLoading] = useState(false);
 
   // Calculus Engine state
-  const [calculusExpression, setCalculusExpression] = useState("3x^3 - 2x + 1");
+  const [calculusExpression, setCalculusExpression] = useState(initialRoute.page === "calculus" && ip.expr ? ip.expr : "3x^3 - 2x + 1");
   const [calculusOperation, setCalculusOperation] = useState("differentiate");
   const [calculusOrder, setCalculusOrder] = useState("1");
-  const [calculusA, setCalculusA] = useState("0");
-  const [calculusB, setCalculusB] = useState("3");
+  const [calculusA, setCalculusA] = useState(initialRoute.page === "calculus" && ip.a ? ip.a : "0");
+  const [calculusB, setCalculusB] = useState(initialRoute.page === "calculus" && ip.b ? ip.b : "3");
   const [calculusResult, setCalculusResult] = useState(null);
   const [calculusLoading, setCalculusLoading] = useState(false);
 
   // Taylor Series state
-  const [taylorExpression, setTaylorExpression] = useState("sin(x)");
-  const [taylorPoint, setTaylorPoint] = useState("0");
+  const [taylorExpression, setTaylorExpression] = useState(initialRoute.page === "taylor" && ip.expr ? ip.expr : "sin(x)");
+  const [taylorPoint, setTaylorPoint] = useState(initialRoute.page === "taylor" && ip.a ? ip.a : "0");
   const [taylorOrder, setTaylorOrder] = useState(5);
   const [taylorResult, setTaylorResult] = useState(null);
   const [taylorLoading, setTaylorLoading] = useState(false);
 
   // Riemann Sums state
-  const [riemannExpression, setRiemannExpression] = useState("x^2");
-  const [riemannA, setRiemannA] = useState("0");
-  const [riemannB, setRiemannB] = useState("3");
+  const [riemannExpression, setRiemannExpression] = useState(initialRoute.page === "riemann" && ip.expr ? ip.expr : "x^2");
+  const [riemannA, setRiemannA] = useState(initialRoute.page === "riemann" && ip.a ? ip.a : "0");
+  const [riemannB, setRiemannB] = useState(initialRoute.page === "riemann" && ip.b ? ip.b : "3");
   const [riemannN, setRiemannN] = useState(8);
   const [riemannMethod, setRiemannMethod] = useState("midpoint");
   const [riemannResult, setRiemannResult] = useState(null);
   const [riemannLoading, setRiemannLoading] = useState(false);
 
   // Limits & Continuity state
-  const [limitExpression, setLimitExpression] = useState("sin(x)/x");
-  const [limitPoint, setLimitPoint] = useState("0");
+  const [limitExpression, setLimitExpression] = useState(initialRoute.page === "limits" && ip.expr ? ip.expr : "sin(x)/x");
+  const [limitPoint, setLimitPoint] = useState(initialRoute.page === "limits" && ip.a ? ip.a : "0");
   const [limitOperation, setLimitOperation] = useState("limit");
   const [limitDirection, setLimitDirection] = useState("both");
   const [limitResult, setLimitResult] = useState(null);
   const [limitLoading, setLimitLoading] = useState(false);
 
   // Critical Points state
-  const [criticalExpression, setCriticalExpression] = useState("x^3 - 3x");
-  const [criticalA, setCriticalA] = useState("-2");
-  const [criticalB, setCriticalB] = useState("2");
+  const [criticalExpression, setCriticalExpression] = useState(initialRoute.page === "critical" && ip.expr ? ip.expr : "x^3 - 3x");
+  const [criticalA, setCriticalA] = useState(initialRoute.page === "critical" && ip.a ? ip.a : "-2");
+  const [criticalB, setCriticalB] = useState(initialRoute.page === "critical" && ip.b ? ip.b : "2");
   const [criticalResult, setCriticalResult] = useState(null);
   const [criticalLoading, setCriticalLoading] = useState(false);
 
@@ -5269,6 +5224,36 @@ function App() {
   const hybrid = result?.hybrid_c;
   const predictionError = numerical != null && ml != null ? Math.abs(ml - numerical) : null;
 
+  const copyShareLink = useCallback(() => {
+    const base = window.location.href.split("#")[0];
+    let hash = "#/home";
+    const qs = new URLSearchParams();
+    if (domainMode === "signals") hash = `#/signals/${signalsTab}`;
+    else if (domainMode === "copilot") hash = "#/copilot";
+    else if (domainMode === "practice") hash = "#/practice";
+    else if (domainMode === "about") hash = "#/about";
+    else if (domainMode === "calculus") {
+      hash = `#/${activePage}`;
+      if (activePage === "mvt") { qs.set("expr", expression); qs.set("a", a); qs.set("b", b); }
+      else if (activePage === "calculus") { qs.set("expr", calculusExpression); qs.set("a", calculusA); qs.set("b", calculusB); }
+      else if (activePage === "taylor") { qs.set("expr", taylorExpression); qs.set("a", taylorPoint); }
+      else if (activePage === "riemann") { qs.set("expr", riemannExpression); qs.set("a", riemannA); qs.set("b", riemannB); }
+      else if (activePage === "critical") { qs.set("expr", criticalExpression); qs.set("a", criticalA); qs.set("b", criticalB); }
+      else if (activePage === "limits") { qs.set("expr", limitExpression); qs.set("a", limitPoint); }
+    }
+    const qStr = qs.toString();
+    const url = `${base}${hash}${qStr ? `?${qStr}` : ""}`;
+    window.history.replaceState(null, "", `${hash}${qStr ? `?${qStr}` : ""}`);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).then(
+        () => toast.success("Share Link Copied", { description: "Formula and bounds encoded in URL." }),
+        () => toast.info("Share URL Ready", { description: "Copy the link from your browser address bar." })
+      );
+    } else {
+      toast.info("Share URL Ready", { description: "Copy the link from your browser address bar." });
+    }
+  }, [domainMode, signalsTab, activePage, expression, a, b, calculusExpression, calculusA, calculusB, taylorExpression, taylorPoint, riemannExpression, riemannA, riemannB, criticalExpression, criticalA, criticalB, limitExpression, limitPoint]);
+
   return (
     <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${presentationMode ? "presentation-mode" : ""}`}>
       <div className="ambient-glow ambient-glow-one" aria-hidden="true" />
@@ -5295,6 +5280,7 @@ function App() {
         <AppNavbar
           onOpenExport={() => setExportModalOpen(true)}
           onTogglePresentation={() => setPresentationMode(!presentationMode)}
+          onShareLink={copyShareLink}
           domainMode={domainMode}
           activePage={activePage}
           signalsTab={signalsTab}
