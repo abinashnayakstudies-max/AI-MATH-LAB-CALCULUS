@@ -138,6 +138,55 @@ def test_signals_lti():
     assert data["system"]["stable"] is False
     print(f"[PASS] LTI System Analyzer: {data['system']['name']}, Linear={data['system']['linear']}, Stable={data['system']['stable']}")
 
+def test_security_and_limits():
+    # 1. Exponent magnitude limit must actually reject x^1000
+    r_exp = client.post("/calculus", json={"expression": "x^1000", "operation": "differentiate", "order": 1})
+    assert r_exp.status_code == 200
+    assert "error" in r_exp.json()
+    assert "exponent" in r_exp.json()["error"].lower()
+    print("[PASS] Security: exponent limit rejected x^1000:", r_exp.json()["error"])
+
+    # 2. Custom signals accept safe AST expressions with t and n
+    r_sig = client.post("/signals/generate", json={
+        "signal_type": "custom",
+        "custom_expression": "sin(2*t) + 0.5*rect(t)",
+        "domain": "continuous",
+        "time_start": -2.0,
+        "time_end": 2.0,
+    })
+    assert r_sig.status_code == 200
+    assert r_sig.json()["success"] is True
+    assert any(abs(s["y"]) > 0.1 for s in r_sig.json()["original_samples"])
+    print("[PASS] Security: custom signal AST evaluated sin(2*t) + 0.5*rect(t)")
+
+    # 3. Malicious payloads must not execute code (must yield 0.0 / rejected safely)
+    payloads = [
+        "__import__('os').system('echo PWNED')",
+        "().__class__.__base__.__subclasses__()",
+        "t^500"
+    ]
+    for p in payloads:
+        r_bad = client.post("/signals/generate", json={
+            "signal_type": "custom",
+            "custom_expression": p,
+            "domain": "continuous",
+            "time_start": -1.0,
+            "time_end": 1.0,
+        })
+        assert r_bad.status_code == 200
+        assert all(s["y"] == 0.0 for s in r_bad.json()["original_samples"])
+    print("[PASS] Security: malicious custom signal payloads safely blocked via AST")
+
+    # 4. Direct helper raises ValueError on unsafe expressions
+    from app import safe_eval_signal_expression
+    for bad in ["__import__('os')", "t^101", "open('x')"]:
+        try:
+            safe_eval_signal_expression(bad, 1.0)
+            raise AssertionError(f"Expected ValueError for {bad}")
+        except ValueError:
+            pass
+    print("[PASS] Security: safe_eval_signal_expression raises ValueError on unsafe inputs")
+
 def test_signals_fourier():
     r = client.post("/signals/fourier", json={"waveform": "square", "harmonics": 5, "fundamental_freq": 1.0, "amplitude": 1.0})
     assert r.status_code == 200
@@ -161,4 +210,5 @@ if __name__ == "__main__":
     test_signals_lti()
     test_signals_fourier()
     test_practice_mode()
-    print("\nALL BACKEND UNIT TESTS (CALCULUS + SIGNALS + FOURIER + LTI + PRACTICE) PASSED WITH 100% SUCCESS!")
+    test_security_and_limits()
+    print("\nALL BACKEND UNIT TESTS (CALCULUS + SIGNALS + FOURIER + LTI + PRACTICE + SECURITY) PASSED WITH 100% SUCCESS!")

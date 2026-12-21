@@ -50,12 +50,34 @@ jobs:
         run: npm run build
 
   backend:
-    name: Backend Syntax Check
+    name: Backend Tests & Security Check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Compile backend/app.py
-        run: python -m py_compile backend/app.py
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -r backend/requirements.txt httpx
+      - name: Ensure no raw eval()/exec() in backend/app.py
+        run: |
+          python - <<'EOF'
+          import re, sys
+          with open("backend/app.py", "r", encoding="utf-8") as f:
+              for idx, line in enumerate(f, 1):
+                  if re.search(r'(?<!\.)\b(eval|exec)\s*\(', line):
+                      print(f"ERROR: Forbidden eval/exec at line {idx}: {line.strip()}")
+                      sys.exit(1)
+          print("No raw eval()/exec() calls found in backend/app.py")
+          EOF
+      - name: Compile backend/app.py and train_mvt_model.py
+        run: python -m py_compile backend/app.py backend/train_mvt_model.py backend/verify_all.py backend/test_backend.py
+      - name: Run backend integration & security tests
+        run: python backend/test_backend.py
+      - name: Run direct functional verification
+        run: python backend/verify_all.py

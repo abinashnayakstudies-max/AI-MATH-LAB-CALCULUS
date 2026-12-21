@@ -84,9 +84,23 @@ The application features full browser hash routing supporting direct navigation,
 
 ## 🛡️ Mathematical Reliability Protocol
 
-1. **AST Math Parser:** Restricted expression parsing with implicit multiplication (`2x`, `3sin(x)`, `x(x+1)`) and strict security checks. No `eval()` or `exec()`.
+1. **AST Math Parser:** Both calculus expressions (`x`) and custom signal expressions (`t`, `n`, `x`) use strict Python AST parsers with implicit multiplication (`2x`, `3sin(x)`, `x(x+1)`), exponent bounds (`|exp| ≤ 100`), and zero `eval()` or `exec()`.
 2. **Hybrid Verification:** Critical ML candidate estimates are mathematically verified and polished by numerical solvers (e.g. Brent root finding).
 3. **No Keystroke Auto-Calculation:** Heavy calculations execute only on explicit button click or pressing <kbd>Enter</kbd> to avoid unnecessary computation and UI interruption.
+
+### 📊 MVT Neural Model Benchmark (`mvt_model_v4.pt`)
+
+Evaluated on 32 held-out unseen functions across polynomial, exponential, logarithmic, trigonometric, rational, radical, hyperbolic, and mixed families (`python backend/train_mvt_model.py --eval-only`, full results in `backend/models/mvt_metrics.json`):
+
+| Metric | `MVTModelV4` | Midpoint Baseline (`0.5`) |
+| :--- | :---: | :---: |
+| Relative MAE `(c - a)/(b - a)` | **0.01882** | 0.13162 |
+| Relative RMSE | **0.02862** | 0.14792 |
+| Absolute MAE | **0.08392** | 0.57450 |
+| Median residual `|f'(c) − secant|` | **0.02715** | 0.20301 |
+| Beats midpoint baseline | **90.6%** | — |
+
+Re-train from scratch with `python backend/train_mvt_model.py --samples 2000 --epochs 80 --save`.
 
 ---
 
