@@ -206,29 +206,52 @@ def evaluate_on_unseen(net: nn.Module):
 
     n = len(rows)
     assert n > 0, "No unseen test samples evaluated."
-    m_rel = np.array([r["model_rel_err"] for r in rows])
-    b_rel = np.array([r["midpoint_rel_err"] for r in rows])
-    m_abs = np.array([r["model_abs_err"] for r in rows])
-    b_abs = np.array([r["midpoint_abs_err"] for r in rows])
-    m_res = np.array([r["model_residual"] for r in rows])
-    b_res = np.array([r["midpoint_residual"] for r in rows])
-    wins = sum(1 for r in rows if r["model_beats_midpoint"])
+    ood_families = {"hyperbolic", "inv_trig"}
+
+    def _agg(subset):
+        if not subset:
+            return None
+        m_r = np.array([r["model_rel_err"] for r in subset])
+        b_r = np.array([r["midpoint_rel_err"] for r in subset])
+        m_a = np.array([r["model_abs_err"] for r in subset])
+        b_a = np.array([r["midpoint_abs_err"] for r in subset])
+        m_res = np.array([r["model_residual"] for r in subset])
+        b_res = np.array([r["midpoint_residual"] for r in subset])
+        wins_s = sum(1 for r in subset if r["model_beats_midpoint"])
+        return {
+            "n": len(subset),
+            "model_relative_mae": round(float(np.mean(m_r)), 5),
+            "model_relative_rmse": round(float(np.sqrt(np.mean(m_r**2))), 5),
+            "midpoint_relative_mae": round(float(np.mean(b_r)), 5),
+            "midpoint_relative_rmse": round(float(np.sqrt(np.mean(b_r**2))), 5),
+            "model_absolute_mae": round(float(np.mean(m_a)), 5),
+            "midpoint_absolute_mae": round(float(np.mean(b_a)), 5),
+            "model_median_residual": round(float(np.median(m_res)), 5),
+            "midpoint_median_residual": round(float(np.median(b_res)), 5),
+            "mae_reduction_vs_midpoint_pct": round(float((1 - np.mean(m_r) / np.mean(b_r)) * 100), 2),
+            "win_rate_vs_midpoint_pct": round(float(wins_s / len(subset) * 100), 1),
+        }
+
+    overall = _agg(rows)
+    in_family = _agg([r for r in rows if r["family"] not in ood_families])
+    ood = _agg([r for r in rows if r["family"] in ood_families])
 
     summary = {
-        "n_unseen_functions": n,
-        "model_relative_mae": round(float(np.mean(m_rel)), 5),
-        "model_relative_rmse": round(float(np.sqrt(np.mean(m_rel**2))), 5),
-        "midpoint_relative_mae": round(float(np.mean(b_rel)), 5),
-        "midpoint_relative_rmse": round(float(np.sqrt(np.mean(b_rel**2))), 5),
-        "model_absolute_mae": round(float(np.mean(m_abs)), 5),
-        "midpoint_absolute_mae": round(float(np.mean(b_abs)), 5),
-        "model_median_residual": round(float(np.median(m_res)), 5),
-        "midpoint_median_residual": round(float(np.median(b_res)), 5),
-        "mae_reduction_vs_midpoint_pct": round(float((1 - np.mean(m_rel) / np.mean(b_rel)) * 100), 2),
-        "win_rate_vs_midpoint_pct": round(float(wins / n * 100), 1),
+        "n_unseen_functions": overall["n"],
+        **{k: v for k, v in overall.items() if k != "n"},
+        "note": (
+            "Held-out expressions are mostly from familiar training families "
+            "(poly, exp, log, trig, rational, radical, mixed), plus 3 out-of-distribution "
+            "families (tanh, sinh, atan) never sampled during training."
+        ),
+        "breakdown": {
+            "held_out_familiar_families": in_family,
+            "ood_families_tanh_sinh_atan": ood,
+        },
         "sample_results": [
             {
                 "expr": r["expr"],
+                "family": r["family"],
                 "interval": [r["a"], r["b"]],
                 "true_rel_c": r["true_rel_c"],
                 "model_rel_c": r["model_rel_c"],

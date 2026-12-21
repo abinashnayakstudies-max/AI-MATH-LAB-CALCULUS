@@ -16,20 +16,20 @@ An interactive computational math platform focused on three core pillars:
 ### Hybrid MVT Solver Benchmark (`MVTModelV4` vs. Midpoint Baseline)
 ![MVTModelV4 vs Midpoint Baseline Benchmark](docs/mvt_benchmark.png)
 
-Evaluated on 32 held-out unseen functions across polynomial, exponential, logarithmic, trigonometric, rational, radical, hyperbolic, and mixed families (`python backend/train_mvt_model.py --eval-only`, full JSON in [mvt_metrics.json](backend/models/mvt_metrics.json)):
+`backend/models/mvt_model_v4.pt` is trained **from scratch** by [train_mvt_model.py](backend/train_mvt_model.py) (`seed=42`, 3,000 synthetic samples: 2,550 train / 450 val, 90 epochs, best val MAE `0.00195`). Full results are saved in [mvt_metrics.json](backend/models/mvt_metrics.json):
 
-| Metric | `MVTModelV4` | Midpoint Baseline (`0.5`) |
-| :--- | :---: | :---: |
-| Relative MAE `(c - a) / (b - a)` | **0.01882** | 0.13162 (**85.7% lower**) |
-| Relative RMSE | **0.02862** | 0.14792 |
-| Absolute MAE | **0.08392** | 0.57450 |
-| Median residual `\|f'(c) − secant\|` | **0.02715** | 0.20301 |
-| Beats midpoint baseline | **90.6%** | — |
+| Split | `MVTModelV4` Rel. MAE | Midpoint (`0.5`) Rel. MAE | MAE Reduction | Win Rate |
+| :--- | :---: | :---: | :---: | :---: |
+| **Overall (`n = 32`)** | **0.00983** | 0.13162 | **92.53%** | **93.8%** |
+| Held-out familiar families (`n = 29`: poly, exp, log, trig, rational, radical, mixed) | **0.00776** | 0.13482 | **94.25%** | **96.6%** |
+| Out-of-distribution families (`n = 3`: `tanh`, `sinh`, `atan`) | **0.02983** | 0.10064 | **70.36%** | **66.7%** |
 
-Reproduce or re-train from scratch:
+*What "unseen" means:* 29 of the 32 test expressions are new formulas/intervals from the same broad families used in training (`poly`, `exp`, `log`, `trig`, `rational`, `radical`, `mixed`). Only 3 (`tanh`, `sinh`, `atan`) are genuinely out-of-distribution function types never sampled during training, reported separately above for transparency. Overall median residual `|f'(c) − secant|` is **0.00654** (model) vs. **0.20301** (midpoint).
+
+Reproduce end-to-end:
 ```bash
+python backend/train_mvt_model.py --samples 3000 --epochs 90 --seed 42 --save
 python backend/train_mvt_model.py --eval-only
-python backend/train_mvt_model.py --samples 2000 --epochs 80 --save
 ```
 
 ### Signals & Systems / DSP (Fourier, s-Plane Poles & Zeros, Bode)
@@ -51,7 +51,8 @@ python backend/train_mvt_model.py --samples 2000 --epochs 80 --save
 - `test_backend.py` & `verify_all.py` — API, math, and security regression tests
 
 ### Frontend (`frontend/src/` — React 18, Vite, Three.js, KaTeX, Web Audio API)
-- `main.jsx` — App shell, hash/query deep-link routing (`?expr=&a=&b=`), and calculus handlers
+- `vite.config.js` — Vendor `manualChunks` (`react`, `three`, `katex`, `lucide-react`) + `React.lazy` on-demand module chunks (initial entry bundle down from ~511 kB to ~156 kB in esbuild split check)
+- `main.jsx` — App shell, hash/query deep-link routing (`?expr=&a=&b=`), lazy module routes, and calculus handlers
 - `clientMathEngine.js` — Client-side recursive-descent AST symbolic differentiator, integrator, Simpson quadrature, and signal/LTI/Fourier fallbacks
 - `MultivariableVisualizer.jsx` & `VectorFieldFlowLab.jsx` — 3D surfaces `z = f(x, y)` + live 2D particle flow with divergence & curl
 - `PoleZeroBodeLab.jsx` — Draggable s-plane pole-zero editor, BIBO stability status, Bode plots, and time response

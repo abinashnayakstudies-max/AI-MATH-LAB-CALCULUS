@@ -1,11 +1,8 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { Suspense, lazy, useEffect, useState, useCallback } from "react";
 import { createRoot } from "react-dom/client";
 import { Check, CircleHelp, Play, Zap, ChevronDown, ChevronUp, BookOpen, Copy } from "lucide-react";
 import "katex/dist/katex.min.css";
 import "./style.css";
-import { MultivariableVisualizer } from "./MultivariableVisualizer.jsx";
-import { ExportReportModal } from "./ExportReportModal.jsx";
-import { PoleZeroBodeLab } from "./PoleZeroBodeLab.jsx";
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
 import { Toaster, toast } from "./sonner.jsx";
 import {
@@ -19,12 +16,43 @@ import {
 } from "./clientMathEngine.js";
 import { API, safeNum, MathFormula } from "./components/MathText.jsx";
 import { MVTScene, CalculusMiniPlot, RiemannAreaPlot, TaylorPlot, MathKeypad } from "./components/CalculusPlots.jsx";
-import { SignalExplorer, ConvolutionVisualizer } from "./components/SignalExplorerLab.jsx";
-import { PracticeSolver } from "./components/PracticeSolver.jsx";
-import { LTIAnalyzer, FourierLab } from "./components/LtiFourierLabs.jsx";
 import { AboutView, InteractiveHome } from "./components/HomeAndAbout.jsx";
 import { AppSidebar, AppNavbar } from "./components/AppChrome.jsx";
 import { AICopilotView, FloatingAICopilot } from "./components/MathAssistant.jsx";
+
+// Code-split heavy labs into on-demand Vite chunks
+const MultivariableVisualizer = lazy(() =>
+  import("./MultivariableVisualizer.jsx").then((m) => ({ default: m.MultivariableVisualizer }))
+);
+const ExportReportModal = lazy(() =>
+  import("./ExportReportModal.jsx").then((m) => ({ default: m.ExportReportModal }))
+);
+const PoleZeroBodeLab = lazy(() =>
+  import("./PoleZeroBodeLab.jsx").then((m) => ({ default: m.PoleZeroBodeLab }))
+);
+const SignalExplorer = lazy(() =>
+  import("./components/SignalExplorerLab.jsx").then((m) => ({ default: m.SignalExplorer }))
+);
+const ConvolutionVisualizer = lazy(() =>
+  import("./components/SignalExplorerLab.jsx").then((m) => ({ default: m.ConvolutionVisualizer }))
+);
+const PracticeSolver = lazy(() =>
+  import("./components/PracticeSolver.jsx").then((m) => ({ default: m.PracticeSolver }))
+);
+const LTIAnalyzer = lazy(() =>
+  import("./components/LtiFourierLabs.jsx").then((m) => ({ default: m.LTIAnalyzer }))
+);
+const FourierLab = lazy(() =>
+  import("./components/LtiFourierLabs.jsx").then((m) => ({ default: m.FourierLab }))
+);
+
+function ModuleLoadingFallback() {
+  return (
+    <div className="panel" style={{ padding: "32px", textAlign: "center", color: "var(--text-dim)" }}>
+      Loading module…
+    </div>
+  );
+}
 
 function parseHash() {
   if (typeof window === "undefined") return { domain: "home", params: {} };
@@ -564,9 +592,9 @@ function App() {
             </ErrorBoundary>
           )}
 
-          {/* AI Intelligence Copilot & Personalized Math Analyzer */}
+          {/* Rule-Based + SymPy Guided Math Assistant */}
           {domainMode === "copilot" && (
-            <ErrorBoundary componentName="AI Math Copilot">
+            <ErrorBoundary componentName="Guided Math Assistant">
               <AICopilotView onNavigate={navigateTo} />
             </ErrorBoundary>
           )}
@@ -574,7 +602,9 @@ function App() {
           {/* 11. MULTIVARIABLE 3D VECTOR CALCULUS MODULE */}
           {domainMode === "calculus" && activePage === "multivariable" && (
             <ErrorBoundary componentName="3D Vector Calculus">
-              <MultivariableVisualizer MathFormula={MathFormula} />
+              <Suspense fallback={<ModuleLoadingFallback />}>
+                <MultivariableVisualizer MathFormula={MathFormula} />
+              </Suspense>
             </ErrorBoundary>
           )}
 
@@ -1457,11 +1487,13 @@ function App() {
           </section>
 
           <ErrorBoundary componentName="Signals & Systems Lab">
-            {signalsTab === "explorer" && <SignalExplorer />}
-            {signalsTab === "convolution" && <ConvolutionVisualizer />}
-            {signalsTab === "lti" && <LTIAnalyzer />}
-            {signalsTab === "fourier" && <FourierLab />}
-            {signalsTab === "polezero" && <PoleZeroBodeLab />}
+            <Suspense fallback={<ModuleLoadingFallback />}>
+              {signalsTab === "explorer" && <SignalExplorer />}
+              {signalsTab === "convolution" && <ConvolutionVisualizer />}
+              {signalsTab === "lti" && <LTIAnalyzer />}
+              {signalsTab === "fourier" && <FourierLab />}
+              {signalsTab === "polezero" && <PoleZeroBodeLab />}
+            </Suspense>
           </ErrorBoundary>
         </>
       )}
@@ -1495,7 +1527,9 @@ function App() {
           </section>
 
           <ErrorBoundary componentName="Practice Arena & Solver">
-            <PracticeSolver />
+            <Suspense fallback={<ModuleLoadingFallback />}>
+              <PracticeSolver />
+            </Suspense>
           </ErrorBoundary>
         </>
       )}
@@ -1507,13 +1541,17 @@ function App() {
 
         {/* Academic Lab Report & Jupyter Exporter Modal */}
         <Toaster position="bottom-right" richColors />
-        <ExportReportModal
-          isOpen={exportModalOpen}
-          onClose={() => setExportModalOpen(false)}
-          activeModule={activePage}
-          currentFormula={expression}
-          mathData={result}
-        />
+        {exportModalOpen && (
+          <Suspense fallback={null}>
+            <ExportReportModal
+              isOpen={exportModalOpen}
+              onClose={() => setExportModalOpen(false)}
+              activeModule={activePage}
+              currentFormula={expression}
+              mathData={result}
+            />
+          </Suspense>
+        )}
 
         {/* Global Minimal Footer */}
         <footer className="app-footer">
