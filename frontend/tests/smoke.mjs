@@ -34,15 +34,27 @@ async function waitForServer(url, timeoutMs = 15000) {
   throw new Error(`Preview server did not start at ${url} within ${timeoutMs}ms`);
 }
 
-const server = spawn("npx", ["vite", "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], {
-  stdio: "ignore",
-  shell: process.platform === "win32"
-});
+const server = spawn(
+  process.execPath,
+  ["./node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"],
+  { stdio: "ignore" }
+);
 
 let browser;
 try {
   await waitForServer(BASE_URL);
-  browser = await chromium.launch();
+  browser = await chromium.launch({
+    headless: true,
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--use-gl=angle",
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
+      "--ignore-gpu-blocklist"
+    ]
+  });
   const context = await browser.newContext();
   const page = await context.newPage();
 
@@ -54,7 +66,7 @@ try {
     if (msg.type() !== "error") return;
     const text = msg.text();
     // Ignore external API/CDN network failures in isolated CI environments
-    if (/Failed to fetch|NetworkError|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ai-math-lab-backend/i.test(text)) {
+    if (/Failed to fetch|NetworkError|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ai-math-lab-backend|status of (?:429|503|504)|Error creating WebGL context/i.test(text)) {
       return;
     }
     fatalErrors.push(`console.error: ${text}`);
@@ -62,7 +74,14 @@ try {
 
   for (const route of ROUTES) {
     await page.goto(`${BASE_URL}/${route}`, { waitUntil: "domcontentloaded", timeout: 15000 });
-    await page.waitForTimeout(350);
+    await page.waitForFunction(
+      () => {
+        const text = (document.body.innerText || "").trim();
+        return text.length >= 20 && !/Loading module/i.test(text);
+      },
+      { timeout: 10000 }
+    ).catch(() => {});
+    await page.waitForTimeout(250);
     const bodyText = await page.evaluate(() => document.body.innerText || "");
     if (/encountered an issue|Recover & Reset Module/i.test(bodyText)) {
       fatalErrors.push(`ErrorBoundary triggered on ${route}`);

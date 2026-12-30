@@ -80,7 +80,7 @@ jobs:
       - name: Install Playwright Chromium & run route smoke test
         run: |
           npm install --no-save playwright
-          npx playwright install chromium
+          npx playwright install --with-deps chromium
           node tests/smoke.mjs
 
   backend:
