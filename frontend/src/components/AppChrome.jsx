@@ -42,7 +42,14 @@ export function AppSidebar({
 
       <aside className={`app-sidebar ${collapsed ? "collapsed" : ""} ${mobileOpen ? "mobile-open" : ""}`}>
         <div className="sidebar-header">
-          <div className="sidebar-brand" onClick={() => onNavigate("home")}>
+          <div
+            className="sidebar-brand"
+            role="button"
+            tabIndex={0}
+            aria-label="AI Math Lab Home"
+            onClick={() => onNavigate("home")}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onNavigate("home"); } }}
+          >
             <div className="brand-icon-box">
               <FlaskConical size={18} />
             </div>
@@ -58,13 +65,14 @@ export function AppSidebar({
             type="button"
             className="sidebar-toggle-btn"
             onClick={onToggleCollapse}
+            aria-label={collapsed ? "Expand Sidebar" : "Collapse Sidebar"}
             title={collapsed ? "Expand Sidebar" : "Collapse Sidebar"}
           >
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </button>
         </div>
 
-        <div className="sidebar-nav-scroll">
+        <nav className="sidebar-nav-scroll" aria-label="Primary navigation">
           {/* Section: Overview */}
           <div className="sidebar-section">
             {!collapsed && <div className="sidebar-section-title">OVERVIEW</div>}
@@ -182,7 +190,7 @@ export function AppSidebar({
               {!collapsed && <span className="item-label">Architecture</span>}
             </button>
           </div>
-        </div>
+        </nav>
 
         <div className="sidebar-footer">
           <div className="sidebar-status-pill">
@@ -253,13 +261,20 @@ export function AppNavbar({
           type="button"
           className="mobile-menu-btn"
           onClick={onOpenMobile}
+          aria-label="Open menu"
           title="Open Menu"
         >
           <Menu size={18} />
         </button>
 
         <div className="navbar-breadcrumbs">
-          <span className="crumb-pillar" onClick={() => onNavigate("home")}>
+          <span
+            className="crumb-pillar"
+            role="button"
+            tabIndex={0}
+            onClick={() => onNavigate("home")}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onNavigate("home"); } }}
+          >
             AI Math Lab
           </span>
           <span className="crumb-sep">/</span>

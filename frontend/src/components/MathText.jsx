@@ -3,6 +3,18 @@ import katex from "katex";
 
 export const API = (import.meta.env.VITE_API_BASE_URL || "https://ai-math-lab-backend.onrender.com").replace(/\/$/, "");
 
+export async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    const data = await res.json();
+    return { res, data };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 // ----------------------------------------------------
 // Safe Number Formatter (Never throws on undefined/null/string)
 // ----------------------------------------------------
@@ -21,7 +33,10 @@ export function renderSafeKatex(tex, isBlock = false) {
   try {
     return katex.renderToString(tex, {
       displayMode: isBlock,
-      throwOnError: true
+      throwOnError: true,
+      trust: false,
+      maxExpand: 200,
+      maxSize: 10
     });
   } catch (err) {
     return null;
@@ -77,7 +92,7 @@ export function MathFormula({ tex, block = false }) {
     return <span className={block ? "math-block" : "math-inline"}>{content}</span>;
   }
 
-  const html = renderSafeKatex(content, block);
+  const html = useMemo(() => renderSafeKatex(content, block), [content, block]);
   if (html) {
     return (
       <span

@@ -311,6 +311,43 @@ def test_review_regressions():
         pass
     print("[PASS] Regression: signal AST node cap enforced")
 
+    # 9. Security headers present on responses
+    r_hdr = client.get("/health")
+    assert r_hdr.headers.get("x-content-type-options") == "nosniff"
+    assert r_hdr.headers.get("x-frame-options") == "DENY"
+    assert r_hdr.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+    print("[PASS] Security: HTTP security headers verified")
+
+    # 10. Oversized POST body rejected with 413
+    r_big = client.post("/calculus", content=b" " * 70_000, headers={"Content-Type": "application/json", "Content-Length": "70000"})
+    assert r_big.status_code == 413
+    print("[PASS] Security: oversized POST body rejected with 413")
+
+    # 11. Unbounded/Inf values rejected across Calculus, Taylor, Riemann, Convolution
+    assert client.post("/calculus", json={"expression": "x^2", "operation": "definite_integral", "a": 1e9, "b": 2}).status_code == 422
+    assert client.post("/taylor", json={"expression": "sin(x)", "point": 1e9, "order": 3}).status_code == 422
+    assert client.post("/riemann-sum", json={"expression": "x^2", "a": 0, "b": 1e9, "n": 10}).status_code == 422
+    assert client.post("/signals/convolution", json={"preset_x": "rect", "preset_h": "rect", "current_shift": 1e6}).status_code == 422
+    print("[PASS] Security: finite bounds enforced on Calculus/Taylor/Riemann/Convolution")
+
+    # 12. Sliding-window rate limiter enforces 429 cleanly
+    import app as app_mod
+    orig_limit = app_mod.RATE_LIMIT_PER_MINUTE
+    try:
+        app_mod.RATE_LIMIT_PER_MINUTE = 3
+        with app_mod._rate_lock:
+            app_mod._rate_buckets.clear()
+        for _ in range(3):
+            assert client.post("/function-value", json={"expression": "x", "x": 1.0}).status_code == 200
+        r_rl = client.post("/function-value", json={"expression": "x", "x": 1.0})
+        assert r_rl.status_code == 429
+        assert r_rl.headers.get("retry-after") == "60"
+        print("[PASS] Security: sliding-window rate limiter returned 429 with Retry-After")
+    finally:
+        app_mod.RATE_LIMIT_PER_MINUTE = orig_limit
+        with app_mod._rate_lock:
+            app_mod._rate_buckets.clear()
+
 if __name__ == "__main__":
     test_root()
     test_health()

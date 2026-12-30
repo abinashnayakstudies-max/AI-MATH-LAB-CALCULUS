@@ -542,6 +542,7 @@ function App() {
 
   return (
     <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${presentationMode ? "presentation-mode" : ""}`}>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className="ambient-glow ambient-glow-one" aria-hidden="true" />
       <div className="ambient-glow ambient-glow-two" aria-hidden="true" />
       <div className="background-grid" aria-hidden="true" />
@@ -584,7 +585,7 @@ function App() {
           </div>
         )}
 
-        <div className="app-content-body">
+        <main id="main-content" className="app-content-body" tabIndex={-1}>
           {/* 0. Interactive Homepage */}
           {domainMode === "home" && (
             <ErrorBoundary componentName="Interactive Overview">
@@ -936,7 +937,14 @@ function App() {
                   {/* Step-by-Step Breakdown Accordion */}
                   {calculusResult.steps?.length > 0 && (
                     <div className="steps-container">
-                      <div className="steps-header" onClick={() => setShowSteps(!showSteps)}>
+                      <div
+                        className="steps-header"
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={showSteps}
+                        onClick={() => setShowSteps(!showSteps)}
+                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setShowSteps(!showSteps); } }}
+                      >
                         <span className="steps-title">
                           <BookOpen size={14} /> STEP-BY-STEP SOLUTION BREAKDOWN ({calculusResult.steps.length} STEPS)
                         </span>
@@ -1534,7 +1542,7 @@ function App() {
         </>
       )}
 
-        </div>
+        </main>
 
         {/* Floating Quick Assistant */}
         <FloatingAICopilot onNavigate={navigateTo} />

@@ -88,6 +88,9 @@ export function Toaster({ position = "bottom-right", richColors = true }) {
   return (
     <div
       className="sonner-toaster"
+      role="status"
+      aria-live="polite"
+      aria-relevant="additions text"
       data-position={position}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -102,7 +105,7 @@ export function Toaster({ position = "bottom-right", richColors = true }) {
         pointerEvents: "none",
         width: "360px",
         maxWidth: "calc(100vw - 32px)",
-        transition: "all 0.3s cubic-bezier(0.16, 1, 0.3, 1)"
+        transition: "gap 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)"
       }}
     >
       {toasts.map((t, idx) => {

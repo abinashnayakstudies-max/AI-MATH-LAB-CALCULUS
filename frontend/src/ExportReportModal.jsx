@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Download, Printer, FileText, Code2, X, Check, Copy, Sparkles, BookOpen } from "lucide-react";
 import { toast } from "./sonner.jsx";
 import { parseMathAST, astToLatex, astToString } from "./clientMathEngine.js";
@@ -31,6 +31,15 @@ function escapeLatexText(str) {
 export function ExportReportModal({ isOpen, onClose, activeModule, currentFormula, mathData }) {
   const [copied, setCopied] = useState(false);
   const [exportFormat, setExportFormat] = useState("print"); // "print" | "latex" | "jupyter"
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -296,6 +305,9 @@ All derivations were checked for algebraic consistency and continuous behavior a
     >
       <div
         className="export-modal-card panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="export-modal-title"
         style={{
           width: "min(880px, 94vw)",
           maxHeight: "90vh",
@@ -336,7 +348,7 @@ All derivations were checked for algebraic consistency and continuous behavior a
               <FileText size={17} />
             </div>
             <div>
-              <h3 style={{ fontSize: "16px", color: "#f5efe6", margin: 0, fontWeight: "700" }}>
+              <h3 id="export-modal-title" style={{ fontSize: "16px", color: "#f5efe6", margin: 0, fontWeight: "700" }}>
                 Academic Publishing &amp; Research Export Suite
               </h3>
               <p style={{ fontSize: "12px", color: "var(--text-dim)", margin: "2px 0 0" }}>
@@ -346,6 +358,7 @@ All derivations were checked for algebraic consistency and continuous behavior a
           </div>
           <button
             type="button"
+            aria-label="Close export modal"
             onClick={onClose}
             style={{
               background: "transparent",
@@ -455,9 +468,9 @@ All derivations were checked for algebraic consistency and continuous behavior a
                 <span style={{ fontSize: "11px", color: "var(--accent-sage)", letterSpacing: "0.12em", fontWeight: "700" }}>
                   AI MATH LAB COMPUTATIONAL ARCHIVE • PEER-REVIEWED SPECIFICATION
                 </span>
-                <h1 style={{ fontSize: "22px", color: "#f5efe6", margin: "6px 0 8px 0", letterSpacing: "-0.015em" }}>
+                <h2 style={{ fontSize: "22px", color: "#f5efe6", margin: "6px 0 8px 0", letterSpacing: "-0.015em" }}>
                   Analytical Research Report: {modTitle}
-                </h1>
+                </h2>
                 <div style={{ fontSize: "12px", color: "var(--text-dim)" }}>
                   <span>Generated on {timestamp}</span> • <span>FastAPI / PyTorch / SymPy Core</span>
                 </div>

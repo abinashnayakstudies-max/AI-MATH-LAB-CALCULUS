@@ -198,7 +198,7 @@ def eval_base_signal(t_val: float, signal_type: str, amp: float, freq: float, ph
         try:
             res = safe_eval_signal_expression(custom_expr, t_val)
             return amp * res if np.isfinite(res) else 0.0
-        except Exception:
+        except (ValueError, TypeError, ZeroDivisionError, OverflowError, ArithmeticError):
             return 0.0
     elif st == "impulse":
         if domain == "discrete":

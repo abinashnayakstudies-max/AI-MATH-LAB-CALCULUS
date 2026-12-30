@@ -60,7 +60,7 @@ def find_mvt_points(expr, derivative, a, b, grid_size=300):
                 root = brentq(equation, grid[i], grid[i + 1])
                 if a < root < b:
                     roots.append(float(root))
-            except Exception:
+            except (ValueError, RuntimeError, ZeroDivisionError, OverflowError):
                 pass
 
     unique_roots = []

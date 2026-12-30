@@ -1,16 +1,11 @@
 import React, { useMemo, useRef, useState, useCallback, useEffect } from "react";
 import { RotateCcw, Plus, Trash2, CheckCircle2, AlertTriangle, Activity } from "lucide-react";
-import katex from "katex";
 import { toast } from "./sonner.jsx";
+import { renderSafeKatex } from "./components/MathText.jsx";
 
 function MathTex({ tex, block = false }) {
-  const html = useMemo(() => {
-    try {
-      return katex.renderToString(tex || "", { displayMode: block, throwOnError: false });
-    } catch {
-      return tex || "";
-    }
-  }, [tex, block]);
+  const html = useMemo(() => renderSafeKatex(tex || "", block), [tex, block]);
+  if (!html) return <span>{tex || ""}</span>;
   return <span dangerouslySetInnerHTML={{ __html: html }} />;
 }
 

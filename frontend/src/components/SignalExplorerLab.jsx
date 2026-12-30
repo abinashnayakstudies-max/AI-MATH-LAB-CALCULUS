@@ -692,7 +692,7 @@ export function SignalExplorer() {
           <div className="calculus-field" style={{ animation: "fadeInUp 0.25s ease-out" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
               <label style={{ margin: 0 }}>FORMULA f({domain === "discrete" ? "n" : "t"})</label>
-              <span style={{ fontSize: "10px", color: "var(--accent-sage)" }}>JS / Math notation</span>
+              <span style={{ fontSize: "11px", color: "var(--accent-sage)" }}>JS / Math notation</span>
             </div>
             <input
               value={customExpression}

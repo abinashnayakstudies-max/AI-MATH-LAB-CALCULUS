@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Play, RotateCcw, Sparkles, Activity, Compass, Cpu, BarChart3, TrendingUp, Infinity as InfinityIcon, BookOpen, ArrowRight, CheckCircle2, GraduationCap, Waves } from "lucide-react";
-import { API, MathFormula } from "./MathText.jsx";
+import { API, MathFormula, fetchJsonWithTimeout } from "./MathText.jsx";
 import { clientCalculateCalculus } from "../clientMathEngine.js";
 
 export function AboutView() {
@@ -22,7 +22,7 @@ export function AboutView() {
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px", marginTop: "24px" }}>
         <div className="practice-card">
-          <h2 style={{ fontSize: "16px", color: "var(--accent-cream)", marginBottom: "10px" }}>📐 Pillar 1: Calculus Core</h2>
+          <h2 style={{ fontSize: "16px", color: "var(--accent-cream)", marginBottom: "10px", display: "flex", alignItems: "center", gap: "8px" }}><Compass size={16} aria-hidden="true" /> Pillar 1: Calculus Core</h2>
           <p style={{ fontSize: "13.5px", color: "var(--text-main)", lineHeight: "1.6" }}>
             Comprehensive symbolic and numerical calculus engines supporting Mean Value Theorem with hybrid AI/Brent root solving,
             symbolic derivatives up to 5th order, indefinite and definite integration with step-by-step KaTeX explanations,
@@ -32,7 +32,7 @@ export function AboutView() {
         </div>
 
         <div className="practice-card">
-          <h2 style={{ fontSize: "16px", color: "var(--accent-crimson)", marginBottom: "10px" }}>📡 Pillar 2: Signals &amp; Systems</h2>
+          <h2 style={{ fontSize: "16px", color: "var(--accent-rose)", marginBottom: "10px", display: "flex", alignItems: "center", gap: "8px" }}><Activity size={16} aria-hidden="true" /> Pillar 2: Signals &amp; Systems</h2>
           <p style={{ fontSize: "13.5px", color: "var(--text-main)", lineHeight: "1.6" }}>
             Engineering module featuring continuous-time (t) and discrete-time stem ([n]) Signal Explorer with full transformation algebra,
             4-tier synchronized Convolution Visualizer with interactive sliding and overlap integration, LTI System Analyzer with formal
@@ -41,7 +41,7 @@ export function AboutView() {
         </div>
 
         <div className="practice-card">
-          <h2 style={{ fontSize: "16px", color: "var(--accent-sage)", marginBottom: "10px" }}>🛡️ Mathematical Reliability Standard</h2>
+          <h2 style={{ fontSize: "16px", color: "var(--accent-sage)", marginBottom: "10px", display: "flex", alignItems: "center", gap: "8px" }}><CheckCircle2 size={16} aria-hidden="true" /> Mathematical Reliability Standard</h2>
           <p style={{ fontSize: "13.5px", color: "var(--text-main)", lineHeight: "1.6" }}>
             Every calculation adheres to a strict five-step reliability protocol:
             <br />
@@ -56,7 +56,7 @@ export function AboutView() {
         </div>
 
         <div className="practice-card">
-          <h2 style={{ fontSize: "16px", color: "var(--accent-amber)", marginBottom: "10px" }}>⚡ Technical Architecture</h2>
+          <h2 style={{ fontSize: "16px", color: "var(--accent-amber)", marginBottom: "10px", display: "flex", alignItems: "center", gap: "8px" }}><Cpu size={16} aria-hidden="true" /> Technical Architecture</h2>
           <p style={{ fontSize: "13.5px", color: "var(--text-main)", lineHeight: "1.6" }}>
             <strong>Frontend:</strong> React 18, Vite, Three.js 3D WebGL, KaTeX bundled math renderer, Lucide icons, Rich Dark Noir design system.
             <br />
@@ -293,13 +293,12 @@ export function InteractiveQuickSandbox({ onLaunchModule }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API}/calculus`, {
+      const { res, data } = await fetchJsonWithTimeout(`${API}/calculus`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ expression: fn, operation: "differentiate", order: 1 })
       });
       if (!res.ok) throw new Error("Backend analytical computation failed");
-      const data = await res.json();
       if (data?.error) throw new Error(data.error);
       setResult(data);
     } catch (err) {
@@ -334,6 +333,7 @@ export function InteractiveQuickSandbox({ onLaunchModule }) {
           <span className="sandbox-prefix">f(x) =</span>
           <input
             className="sandbox-input"
+            aria-label="Function expression f(x)"
             value={expr}
             onChange={(e) => setExpr(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") handleQuickAnalyze(); }}
@@ -676,7 +676,10 @@ export function InteractiveHome({ onNavigate, apiStatus }) {
               <div
                 key={m.id}
                 className={`bento-card accent-${m.accent}`}
+                role="button"
+                tabIndex={0}
                 onClick={() => onNavigate(m.domain, m.sub || m.id)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onNavigate(m.domain, m.sub || m.id); } }}
               >
                 <div className="bento-card-top">
                   <div className="bento-icon-wrapper">

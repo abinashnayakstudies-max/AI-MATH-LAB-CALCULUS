@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { CircleHelp, Play } from "lucide-react";
 import { WebAudioDSP } from "../WebAudioDSP.jsx";
 import { clientAnalyzeLTI, clientCalculateFourier } from "../clientMathEngine.js";
-import { API, MathFormula } from "./MathText.jsx";
+import { API, MathFormula, fetchJsonWithTimeout } from "./MathText.jsx";
 
 export function LTIAnalyzer() {
   const [systemId, setSystemId] = useState("delay");
@@ -16,15 +16,12 @@ export function LTIAnalyzer() {
     const local = clientAnalyzeLTI(sysId, dom);
     if (local) setData(local);
     try {
-      const res = await fetch(`${API}/signals/lti`, {
+      const { res, data: d } = await fetchJsonWithTimeout(`${API}/signals/lti`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ system_id: sysId, domain: dom })
       });
-      if (res.ok) {
-        const d = await res.json();
-        if (d && !d.error) setData(d);
-      }
+      if (res.ok && d && !d.error) setData(d);
     } catch {
       if (!local) {
         setData({ error: "LTI Analyzer service connection error." });
@@ -330,7 +327,7 @@ export function FourierLab() {
     if (local) setData(local);
 
     try {
-      const res = await fetch(`${API}/signals/fourier`, {
+      const { res, data: d } = await fetchJsonWithTimeout(`${API}/signals/fourier`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -340,10 +337,7 @@ export function FourierLab() {
           amplitude: Number(amp)
         })
       });
-      if (res.ok) {
-        const d = await res.json();
-        if (d && !d.error) setData(d);
-      }
+      if (res.ok && d && !d.error) setData(d);
     } catch {
       if (!local) {
         setData({ error: "Fourier analysis service connection error." });
@@ -394,8 +388,8 @@ export function FourierLab() {
         </div>
 
         <div className="calculus-field">
-          <label>WAVEFORM TARGET</label>
-          <select value={waveform} onChange={e => setWaveform(e.target.value)}>
+          <label htmlFor="fourier-waveform">WAVEFORM TARGET</label>
+          <select id="fourier-waveform" value={waveform} onChange={e => setWaveform(e.target.value)}>
             <option value="square">Square Wave (Odd Harmonics 1/n)</option>
             <option value="triangle">Triangle Wave (Fast Decay 1/n²)</option>
             <option value="sawtooth">Sawtooth Wave (All Harmonics 1/n)</option>
@@ -403,9 +397,10 @@ export function FourierLab() {
         </div>
 
         <div className="calculus-field">
-          <label>ACTIVE HARMONICS N = {harmonics}</label>
+          <label htmlFor="fourier-harmonics">ACTIVE HARMONICS N = {harmonics}</label>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "4px" }}>
             <input
+              id="fourier-harmonics"
               type="range"
               min="1"
               max="25"
@@ -414,7 +409,7 @@ export function FourierLab() {
               onChange={e => setHarmonics(Number(e.target.value))}
               style={{ flex: 1, accentColor: "var(--accent-crimson)", cursor: "pointer" }}
             />
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: "13px", minWidth: "30px", textAlign: "right" }}>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: "13px", minWidth: "30px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
               {harmonics}
             </span>
           </div>
@@ -422,8 +417,9 @@ export function FourierLab() {
 
         <div className="bounds">
           <div>
-            <label>FREQUENCY f₀ (Hz)</label>
+            <label htmlFor="fourier-freq">FREQUENCY f₀ (Hz)</label>
             <input
+              id="fourier-freq"
               type="number"
               step="0.5"
               min="0.5"
@@ -433,8 +429,9 @@ export function FourierLab() {
             />
           </div>
           <div>
-            <label>AMPLITUDE A</label>
+            <label htmlFor="fourier-amp">AMPLITUDE A</label>
             <input
+              id="fourier-amp"
               type="number"
               step="0.5"
               min="0.5"
@@ -446,6 +443,7 @@ export function FourierLab() {
         </div>
 
         <button
+          type="button"
           className="primary-button"
           onClick={() => calculateFourier(waveform, harmonics, fundamentalFreq, amplitude)}
           disabled={loading}

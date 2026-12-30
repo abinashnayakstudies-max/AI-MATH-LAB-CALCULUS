@@ -408,7 +408,7 @@ export function WebAudioDSP({ waveform, harmonics, fundamentalFreq, amplitude })
             <span style={{ fontSize: "11px", color: "var(--accent-sage)", fontWeight: "600", letterSpacing: "0.04em" }}>
               LIVE MICROPHONE 128-BIN FFT SPECTROGRAPH (WHISTLE OR SING TO OBSERVE HARMONICS)
             </span>
-            <span style={{ fontSize: "10px", color: "var(--text-dim)", fontFamily: "var(--font-mono)" }}>60 FPS Real-time</span>
+            <span style={{ fontSize: "11px", color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums" }}>60 FPS Real-time</span>
           </div>
           <canvas
             ref={canvasRef}

@@ -3,7 +3,7 @@ import { Check, Sparkles, Zap, ChevronDown, ChevronUp, BookOpen, CheckCircle2, X
 import { toast } from "../sonner.jsx";
 import { SpeedTangentsArena } from "../SpeedTangentsArena.jsx";
 import { CURATED_PROBLEMS, generateDynamicProblem } from "../curatedProblems.js";
-import { API, MathFormula, RichMathText } from "./MathText.jsx";
+import { API, MathFormula, RichMathText, fetchJsonWithTimeout } from "./MathText.jsx";
 
 export function PracticeSolver() {
   const [practiceTab, setPracticeTab] = useState("bank"); // "bank" | "arena"
@@ -38,8 +38,7 @@ export function PracticeSolver() {
   const fetchProblems = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${API}/practice/problems`);
-      const data = await response.json();
+      const { res: response, data } = await fetchJsonWithTimeout(`${API}/practice/problems`);
       if (response.ok && data?.problems && Array.isArray(data.problems) && data.problems.length > 0) {
         const byId = new Map(CURATED_PROBLEMS.map(p => [p.id, p]));
         for (const prob of data.problems) {

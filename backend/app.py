@@ -1,7 +1,14 @@
 """FastAPI entrypoint for AI Math Lab (Calculus Core, Hybrid MVT, Signals & Systems)."""
 
-from fastapi import FastAPI
+from collections import defaultdict, deque
+import logging
+import os
+import time
+import threading
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 import sympy as sp
 import numpy as np
@@ -9,15 +16,12 @@ from scipy.optimize import brentq
 
 from math_parser import (
     x,
-    preprocess_expression,
     parse_math_expression,
     parse_limit_point,
     safe_eval_signal_expression,
     eval_base_signal,
 )
 from mvt_engine import (
-    MVTModelV4,
-    MODEL_PATH,
     MODEL_AVAILABLE,
     model,
     find_mvt_points,
@@ -27,8 +31,23 @@ from mvt_engine import (
 from signals_data import PRACTICE_PROBLEMS, LTI_SYSTEM_CATALOG
 from assistant_engine import analyze_math_query
 
+logger = logging.getLogger("ai_math_lab")
+if not logger.handlers:
+    logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
 
-import os
+MAX_BODY_BYTES = 65_536
+RATE_LIMIT_PER_MINUTE = int(os.environ.get("RATE_LIMIT_PER_MINUTE", "120"))
+_rate_buckets: dict[str, deque[float]] = defaultdict(deque)
+_rate_lock = threading.Lock()
+
+
+def _handle_error(label: str, exc: Exception) -> dict:
+    """Expose explicit validation errors; log and sanitize unexpected failures."""
+    if isinstance(exc, ValueError):
+        return {"error": f"{label}: {exc}"}
+    logger.exception("%s failed unexpectedly", label)
+    return {"error": f"{label}: Unable to compute expression. Please check syntax and bounds."}
+
 
 app = FastAPI(
     title="AI Math Lab API",
@@ -52,6 +71,44 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
 )
+
+
+@app.middleware("http")
+async def security_and_rate_limit_middleware(request: Request, call_next):
+    # Reject oversized POST bodies early
+    if request.method == "POST":
+        content_length = request.headers.get("content-length")
+        if content_length:
+            try:
+                if int(content_length) > MAX_BODY_BYTES:
+                    return JSONResponse(status_code=413, content={"error": "Request payload too large."})
+            except ValueError:
+                return JSONResponse(status_code=400, content={"error": "Invalid Content-Length header."})
+
+        # Sliding-window per-IP rate limit on compute endpoints
+        if RATE_LIMIT_PER_MINUTE > 0 and request.url.path not in {"/", "/health"}:
+            forwarded = request.headers.get("x-forwarded-for", "")
+            client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+            now = time.monotonic()
+            cutoff = now - 60.0
+            with _rate_lock:
+                bucket = _rate_buckets[client_ip]
+                while bucket and bucket[0] < cutoff:
+                    bucket.popleft()
+                if len(bucket) >= RATE_LIMIT_PER_MINUTE:
+                    return JSONResponse(
+                        status_code=429,
+                        headers={"Retry-After": "60"},
+                        content={"error": "Rate limit exceeded. Please wait a moment and try again."},
+                    )
+                bucket.append(now)
+
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), geolocation=()")
+    return response
 
 
 
@@ -103,7 +160,7 @@ def function_value(req: FunctionValueRequest):
             return {"error": "Function is not finite at this x coordinate."}
         return {"expression": str(expr), "x": req.x, "value": val}
     except Exception as e:
-        return {"error": f"Evaluation error: {str(e)}"}
+        return _handle_error("Evaluation error", e)
 
 
 class MVTRequest(BaseModel):
@@ -180,14 +237,14 @@ def calculate_mvt(req: MVTRequest):
             "valid": req.a < canonical_c < req.b
         }
     except Exception as e:
-        return {"error": f"MVT calculation error: {str(e)}"}
+        return _handle_error("MVT calculation error", e)
 
 
 class CalculusRequest(BaseModel):
     expression: str = Field(..., min_length=1, max_length=200)
     operation: str = Field(default="differentiate")
-    a: float | None = None
-    b: float | None = None
+    a: float | None = Field(default=None, allow_inf_nan=False, ge=-1e6, le=1e6)
+    b: float | None = Field(default=None, allow_inf_nan=False, ge=-1e6, le=1e6)
     order: int = Field(default=1, ge=1, le=5)
 
 
@@ -331,7 +388,7 @@ def calculate_calculus(req: CalculusRequest):
             "steps": steps
         }
     except Exception as e:
-        return {"error": f"Calculus calculation error: {str(e)}"}
+        return _handle_error("Calculus calculation error", e)
 
 
 class LimitRequest(BaseModel):
@@ -418,7 +475,7 @@ def calculate_limits(req: LimitRequest):
             "result": f"Continuous at x = {point}" if continuous else f"Discontinuous at x = {point}"
         }
     except Exception as e:
-        return {"error": f"Limit calculation error: {str(e)}"}
+        return _handle_error("Limit calculation error", e)
 
 
 class CriticalPointsRequest(BaseModel):
@@ -562,7 +619,7 @@ def calculate_critical_points(req: CriticalPointsRequest):
             "plot_points": plot_points
         }
     except Exception as e:
-        return {"error": f"Critical point error: {str(e)}"}
+        return _handle_error("Critical point error", e)
 
 
 # ==========================================
@@ -571,7 +628,7 @@ def calculate_critical_points(req: CriticalPointsRequest):
 
 class TaylorRequest(BaseModel):
     expression: str = Field(..., min_length=1, max_length=200)
-    point: float = Field(default=0.0)
+    point: float = Field(default=0.0, allow_inf_nan=False, ge=-1e6, le=1e6)
     order: int = Field(default=4, ge=1, le=12)
 
 
@@ -641,7 +698,7 @@ def calculate_taylor(req: TaylorRequest):
             "taylor_plot_points": taylor_points
         }
     except Exception as e:
-        return {"error": f"Taylor expansion error: {str(e)}"}
+        return _handle_error("Taylor expansion error", e)
 
 
 # ==========================================
@@ -650,8 +707,8 @@ def calculate_taylor(req: TaylorRequest):
 
 class RiemannRequest(BaseModel):
     expression: str = Field(..., min_length=1, max_length=200)
-    a: float
-    b: float
+    a: float = Field(..., allow_inf_nan=False, ge=-1e6, le=1e6)
+    b: float = Field(..., allow_inf_nan=False, ge=-1e6, le=1e6)
     n: int = Field(default=10, ge=2, le=100)
     method: str = Field(default="midpoint") # left, right, midpoint, trapezoid
 
@@ -746,7 +803,7 @@ def calculate_riemann_sum(req: RiemannRequest):
             "plot_points": plot_points
         }
     except Exception as e:
-        return {"error": f"Riemann sum error: {str(e)}"}
+        return _handle_error("Riemann sum error", e)
 
 
 # ========================================================
@@ -854,14 +911,14 @@ def generate_signal(req: SignalGenerateRequest):
             "transformed_samples": transformed_samples
         }
     except Exception as e:
-        return {"error": f"Signal generation error: {str(e)}"}
+        return _handle_error("Signal generation error", e)
 
 
 class ConvolutionRequest(BaseModel):
     preset_x: str = Field("rect", description="Signal x: rect, step, exponential, ramp, impulse")
     preset_h: str = Field("rect", description="Signal h: rect, step, exponential, ramp, impulse, custom")
     domain: str = Field("discrete", description="discrete or continuous")
-    current_shift: float = Field(0.0, description="Current shift parameter n or t")
+    current_shift: float = Field(0.0, allow_inf_nan=False, ge=-1e4, le=1e4, description="Current shift parameter n or t")
     custom_x: str = Field("", max_length=200, description="Optional safe AST expression for x(t) or x[n]")
     custom_h: str = Field("", max_length=200, description="Optional safe AST expression for h(t) or h[n]")
 
@@ -970,7 +1027,7 @@ def compute_convolution(req: ConvolutionRequest):
                 "formula_latex": "y(t) = \\int_{-\\infty}^{\\infty} x(\\tau) h(t - \\tau) d\\tau"
             }
     except Exception as e:
-        return {"error": f"Convolution error: {str(e)}"}
+        return _handle_error("Convolution error", e)
 
 
 # ========================================================
@@ -1116,7 +1173,7 @@ def calculate_fourier_series(req: FourierSeriesRequest):
             ]
         }
     except Exception as e:
-        return {"error": f"Fourier analysis error: {str(e)}"}
+        return _handle_error("Fourier analysis error", e)
 
 
 # ==========================================

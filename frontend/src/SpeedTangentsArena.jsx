@@ -92,7 +92,13 @@ export function SpeedTangentsArena({ MathFormula }) {
   const totalRounds = 5;
 
   const [score, setScore] = useState(0);
-  const [highScore, setHighScore] = useState(() => Number(localStorage.getItem("ai_math_arena_high_score") || 0));
+  const [highScore, setHighScore] = useState(() => {
+    try {
+      return Number(localStorage.getItem("ai_math_arena_high_score") || 0) || 0;
+    } catch {
+      return 0;
+    }
+  });
   const [streak, setStreak] = useState(0);
   const [maxStreak, setMaxStreak] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(true);

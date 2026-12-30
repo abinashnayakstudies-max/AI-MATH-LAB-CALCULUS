@@ -268,6 +268,7 @@ export function AICopilotView({ onNavigate, initialFormula }) {
       <div className="copilot-input-bar panel">
         <input
           className="copilot-text-input"
+          aria-label="Ask a math question or enter a formula"
           value={inputMsg}
           onChange={(e) => setInputMsg(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") handleSend(); }}
@@ -275,6 +276,7 @@ export function AICopilotView({ onNavigate, initialFormula }) {
           disabled={loading}
         />
         <button
+          type="button"
           className="copilot-send-btn"
           onClick={() => handleSend()}
           disabled={loading || !inputMsg.trim()}
@@ -390,6 +392,7 @@ export function FloatingAICopilot({ onNavigate }) {
 
           <div className="floating-card-footer">
             <input
+              aria-label="Quick math question"
               value={quickInput}
               onChange={(e) => setQuickInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") handleQuickSend(); }}
@@ -397,6 +400,7 @@ export function FloatingAICopilot({ onNavigate }) {
               className="floating-input"
             />
             <button
+              type="button"
               onClick={handleQuickSend}
               className="floating-send-btn"
               disabled={loading || !quickInput.trim()}

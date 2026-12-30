@@ -22,7 +22,7 @@
   /* Warm Cream & Sage Typography */
   --text-main: #f5efe6;
   --text-muted: #a3b5a5;
-  --text-dim: #748375;
+  --text-dim: #819183;
 
   /* Palette Accents */
   --accent-burgundy: #942646;
@@ -211,7 +211,7 @@ button, input, select {
   display: flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .page-nav button:hover {
@@ -344,7 +344,7 @@ button, input, select {
 
 .keypad-title {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.12em;
   font-weight: 700;
   color: var(--text-dim);
@@ -366,7 +366,7 @@ button, input, select {
   font-weight: 500;
   padding: 6px 11px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
   white-space: nowrap;
 }
 
@@ -438,7 +438,7 @@ button, input, select {
 .controls label, .finder-form label {
   display: block;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--text-dim);
@@ -465,7 +465,7 @@ input, select {
   padding: 10px 14px;
   font-size: 13px;
   outline: none;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 }
 
 input:focus, select:focus {
@@ -488,7 +488,7 @@ input:focus, select:focus {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   box-shadow: 0 4px 18px rgba(120, 29, 57, 0.45);
 }
 
@@ -512,7 +512,7 @@ input:focus, select:focus {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 }
 
 .secondary-button:hover:not(:disabled) {
@@ -532,7 +532,7 @@ input:focus, select:focus {
 .examples span {
   width: 100%;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.12em;
   color: var(--text-dim);
   font-weight: 700;
@@ -547,7 +547,7 @@ input:focus, select:focus {
   font-family: var(--font-mono);
   font-size: 11px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
 }
 
 .examples button:hover {
@@ -588,7 +588,7 @@ input:focus, select:focus {
 
 .badge-tag {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.12em;
   color: var(--accent-crimson);
   font-weight: 700;
@@ -653,7 +653,7 @@ input:focus, select:focus {
   display: flex;
   align-items: center;
   gap: 5px;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
 }
 
 .canvas-toolbar button:hover {
@@ -681,7 +681,7 @@ input:focus, select:focus {
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   pointer-events: none;
   backdrop-filter: blur(12px);
 }
@@ -761,7 +761,7 @@ input:focus, select:focus {
 .coordinate-readout span {
   display: block;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.1em;
   color: var(--accent-crimson);
   font-weight: 700;
@@ -778,7 +778,7 @@ input:focus, select:focus {
 .coordinate-readout small {
   display: block;
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
 }
 
@@ -826,7 +826,7 @@ input:focus, select:focus {
 .verified-box > span {
   display: block;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.12em;
   color: var(--accent-rose);
   font-weight: 700;
@@ -883,7 +883,7 @@ input:focus, select:focus {
 .detected > span {
   display: block;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.1em;
   color: var(--text-dim);
   font-weight: 700;
@@ -907,7 +907,7 @@ input:focus, select:focus {
   padding: 8px 12px;
   border-radius: var(--radius-xs);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
   font-family: var(--font-mono);
   font-size: 11px;
 }
@@ -973,7 +973,7 @@ input:focus, select:focus {
 
 .finder-result span {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
   letter-spacing: 0.1em;
   font-weight: 700;
@@ -1004,7 +1004,7 @@ input:focus, select:focus {
   padding: 8px 4px;
   color: var(--text-main);
   border-radius: var(--radius-xs);
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 }
 
 .steps-header:hover {
@@ -1035,7 +1035,7 @@ input:focus, select:focus {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 14px;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 }
 
 .step-card:hover {
@@ -1128,7 +1128,7 @@ input:focus, select:focus {
   border-radius: var(--radius-full);
   padding: 6px 14px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   white-space: nowrap;
@@ -1163,7 +1163,7 @@ input:focus, select:focus {
 
 .calculus-field label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--text-dim);
@@ -1240,7 +1240,7 @@ input:focus, select:focus {
   grid-template-columns: 80px 1fr 1fr;
   padding: 6px 12px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--text-dim);
   text-transform: uppercase;
@@ -1255,7 +1255,7 @@ input:focus, select:focus {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   padding: 10px 14px;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 }
 
 .taylor-table-row:hover {
@@ -1383,7 +1383,7 @@ input:focus, select:focus {
 .critical-point-kind {
   display: block;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.08em;
   color: var(--accent-crimson);
   font-weight: 700;
@@ -1418,7 +1418,7 @@ input:focus, select:focus {
   padding: 12px;
   text-align: left;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1552,7 +1552,7 @@ footer {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 }
 
 .pillar-btn:hover {
@@ -1773,7 +1773,7 @@ footer {
   border: 1px solid var(--border-subtle);
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1880,7 +1880,7 @@ footer {
   border-radius: var(--radius-sm);
   color: var(--text-main);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
   text-align: left;
 }
 
@@ -1906,7 +1906,7 @@ footer {
   font-size: 11px;
   font-weight: 700;
   flex-shrink: 0;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 }
 
 .practice-option-btn.selected .option-circle {
@@ -1990,7 +1990,7 @@ footer {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 }
 
 .property-card:hover {
@@ -2117,7 +2117,7 @@ footer {
 }
 
 .brand-text span {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-dim);
   letter-spacing: 0.02em;
 }
@@ -2158,7 +2158,7 @@ footer {
 }
 
 .sidebar-section-title {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: var(--text-dim);
@@ -2179,7 +2179,7 @@ footer {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color 0.18s cubic-bezier(0.2, 0, 0, 1), border-color 0.18s cubic-bezier(0.2, 0, 0, 1), color 0.18s cubic-bezier(0.2, 0, 0, 1), transform 0.18s cubic-bezier(0.2, 0, 0, 1), opacity 0.18s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.18s cubic-bezier(0.2, 0, 0, 1);
   text-align: left;
   position: relative;
   white-space: nowrap;
@@ -2217,7 +2217,7 @@ footer {
 }
 
 .sidebar-nav-item .item-code {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.05em;
   color: var(--text-dim);
@@ -2232,7 +2232,7 @@ footer {
 }
 
 .sidebar-nav-item .item-badge-pill {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   padding: 2px 6px;
@@ -2284,7 +2284,7 @@ footer {
 }
 
 .sidebar-version {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
   font-weight: 500;
 }
@@ -2396,7 +2396,7 @@ footer {
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
 }
 
 .navbar-quick-btn:hover {
@@ -2535,7 +2535,7 @@ footer {
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color 0.2s cubic-bezier(0.2, 0, 0, 1), border-color 0.2s cubic-bezier(0.2, 0, 0, 1), color 0.2s cubic-bezier(0.2, 0, 0, 1), transform 0.2s cubic-bezier(0.2, 0, 0, 1), opacity 0.2s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.2s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .hero-btn.primary {
@@ -2631,7 +2631,7 @@ footer {
   padding: 4px 9px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
 }
 
 .canvas-chip:hover {
@@ -2697,7 +2697,7 @@ footer {
 
 .canvas-hint {
   margin-left: auto;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-dim);
   font-style: italic;
 }
@@ -2787,7 +2787,7 @@ footer {
   font-weight: 600;
   font-size: 13.5px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
   white-space: nowrap;
 }
 
@@ -2817,7 +2817,7 @@ footer {
   font-size: 12px;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
 }
 
 .preset-chip:hover {
@@ -2849,7 +2849,7 @@ footer {
 }
 
 .sandbox-result-card .card-badge {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--text-dim);
@@ -2892,7 +2892,7 @@ footer {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
   width: fit-content;
 }
 
@@ -2946,7 +2946,7 @@ footer {
   flex-direction: column;
   gap: 12px;
   cursor: pointer;
-  transition: all 0.22s cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color 0.22s cubic-bezier(0.2, 0, 0, 1), border-color 0.22s cubic-bezier(0.2, 0, 0, 1), color 0.22s cubic-bezier(0.2, 0, 0, 1), transform 0.22s cubic-bezier(0.2, 0, 0, 1), opacity 0.22s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.22s cubic-bezier(0.2, 0, 0, 1);
   position: relative;
   overflow: hidden;
 }
@@ -2988,7 +2988,7 @@ footer {
   align-items: center;
   justify-content: center;
   color: var(--accent-crimson);
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 }
 
 .bento-card:hover .bento-icon-wrapper {
@@ -2998,7 +2998,7 @@ footer {
 }
 
 .bento-code {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--text-dim);
@@ -3116,7 +3116,7 @@ footer {
   cursor: pointer;
   white-space: nowrap;
   box-shadow: 0 6px 20px rgba(194, 59, 96, 0.35);
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 }
 
 .featured-banner-btn:hover {
@@ -3331,7 +3331,7 @@ footer {
   align-items: center;
   gap: 12px;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
   text-align: left;
 }
 
@@ -3497,7 +3497,7 @@ footer {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
 }
 
 .chat-action-btn:hover {
@@ -3535,7 +3535,7 @@ footer {
   font-size: 11.5px;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
 }
 
 .suggestion-chip:hover {
@@ -3604,7 +3604,7 @@ footer {
   font-weight: 600;
   font-size: 13.5px;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
 }
 
 .copilot-send-btn:hover:not(:disabled) {
@@ -3638,7 +3638,7 @@ footer {
   color: #fff;
   cursor: pointer;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55), 0 0 16px rgba(194, 59, 96, 0.3);
-  transition: all 0.22s cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color 0.22s cubic-bezier(0.2, 0, 0, 1), border-color 0.22s cubic-bezier(0.2, 0, 0, 1), color 0.22s cubic-bezier(0.2, 0, 0, 1), transform 0.22s cubic-bezier(0.2, 0, 0, 1), opacity 0.22s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.22s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .floating-copilot-btn:hover {
@@ -4043,7 +4043,7 @@ footer {
   background: linear-gradient(135deg, rgba(80, 227, 194, 0.18), rgba(138, 158, 140, 0.1));
   border: 1px solid rgba(80, 227, 194, 0.4);
   color: #50e3c2;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 }
 
 .random-btn:hover {
@@ -4057,7 +4057,7 @@ footer {
   background: rgba(194, 59, 96, 0.15);
   border: 1px solid rgba(194, 59, 96, 0.4);
   color: #f5efe6;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 }
 
 .anim-toggle-btn.active {
@@ -4076,7 +4076,7 @@ footer {
   padding: 3px 8px;
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
 }
 
 .formula-chip-btn:hover {
@@ -4126,4 +4126,76 @@ button:active,
 .card-desc,
 .chat-bubble-content p {
   max-width: 75ch;
+}
+
+/* Skip link for keyboard navigation */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100000;
+  padding: 10px 16px;
+  background: var(--accent-burgundy);
+  color: var(--accent-cream);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid var(--accent-rose);
+  transition: top 0.15s ease;
+}
+
+.skip-link:focus-visible {
+  top: 12px;
+}
+
+/* Tabular numerals for jitter-free live math & timer readouts */
+.metric strong,
+.metric-val,
+.result-value,
+.item-code,
+.bento-code,
+.arena-stat-val,
+.formula-value,
+code {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Anchor scroll offset & smooth touch scrolling */
+section,
+.panel,
+[id] {
+  scroll-margin-top: 84px;
+}
+
+.sidebar-nav-scroll,
+.table-scroll,
+.formula-box,
+.export-modal-card {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Safe area insets for notched mobile devices */
+@supports (padding: env(safe-area-inset-bottom)) {
+  .app-shell {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .sonner-toaster {
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    right: calc(24px + env(safe-area-inset-right));
+  }
+}
+
+/* Respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

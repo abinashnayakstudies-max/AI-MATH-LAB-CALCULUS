@@ -1,9 +1,12 @@
 """Deterministic keyword-matching + SymPy guided math assistant (not an LLM)."""
 
+import logging
 import re
 import numpy as np
 import sympy as sp
 from math_parser import parse_math_expression, x
+
+logger = logging.getLogger("ai_math_lab.assistant")
 
 
 def analyze_math_query(req):
@@ -405,4 +408,5 @@ def analyze_math_query(req):
             "suggested_prompts": suggested_prompts
         }
     except Exception as e:
-        return {"error": f"AI Analyzer error: {str(e)}"}
+        logger.exception("AI Analyzer error")
+        return {"error": "AI Analyzer error: Unable to analyze query."}
