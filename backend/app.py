@@ -1,6 +1,8 @@
 """FastAPI entrypoint for AI Math Lab (Calculus Core, Hybrid MVT, Signals & Systems)."""
 
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+import functools
 import logging
 import os
 import time
@@ -37,8 +39,12 @@ if not logger.handlers:
 
 MAX_BODY_BYTES = 65_536
 RATE_LIMIT_PER_MINUTE = int(os.environ.get("RATE_LIMIT_PER_MINUTE", "120"))
+COMPUTE_TIMEOUT_SEC = float(os.environ.get("COMPUTE_TIMEOUT_SEC", "6.0"))
+MAX_CONCURRENT_COMPUTE = int(os.environ.get("MAX_CONCURRENT_COMPUTE", "4"))
 _rate_buckets: dict[str, deque[float]] = defaultdict(deque)
 _rate_lock = threading.Lock()
+_compute_sem = threading.BoundedSemaphore(MAX_CONCURRENT_COMPUTE)
+_compute_executor = ThreadPoolExecutor(max_workers=MAX_CONCURRENT_COMPUTE, thread_name_prefix="sympy")
 
 
 def _handle_error(label: str, exc: Exception) -> dict:
@@ -47,6 +53,41 @@ def _handle_error(label: str, exc: Exception) -> dict:
         return {"error": f"{label}: {exc}"}
     logger.exception("%s failed unexpectedly", label)
     return {"error": f"{label}: Unable to compute expression. Please check syntax and bounds."}
+
+
+def _with_compute_timeout(label: str):
+    """Bound response latency and concurrency for heavy symbolic endpoints."""
+    def decorator(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            if not _compute_sem.acquire(blocking=False):
+                return JSONResponse(
+                    status_code=503,
+                    headers={"Retry-After": "3"},
+                    content={"error": f"{label}: Server busy computing other requests. Please retry in a moment."},
+                )
+            released = False
+            future = None
+            try:
+                future = _compute_executor.submit(fn, *args, **kwargs)
+
+                def _release(_fut):
+                    _compute_sem.release()
+
+                future.add_done_callback(_release)
+                released = True
+                return future.result(timeout=COMPUTE_TIMEOUT_SEC)
+            except FuturesTimeoutError:
+                logger.warning("%s exceeded %.1fs compute timeout", label, COMPUTE_TIMEOUT_SEC)
+                return JSONResponse(
+                    status_code=504,
+                    content={"error": f"{label}: Computation timed out after {COMPUTE_TIMEOUT_SEC:g}s. Try a simpler expression."},
+                )
+            finally:
+                if not released:
+                    _compute_sem.release()
+        return wrapper
+    return decorator
 
 
 app = FastAPI(
@@ -170,6 +211,7 @@ class MVTRequest(BaseModel):
 
 
 @app.post("/mvt")
+@_with_compute_timeout("MVT")
 def calculate_mvt(req: MVTRequest):
     if req.a >= req.b:
         return {"error": "Lower bound a must be strictly less than upper bound b."}
@@ -249,6 +291,7 @@ class CalculusRequest(BaseModel):
 
 
 @app.post("/calculus")
+@_with_compute_timeout("Calculus")
 def calculate_calculus(req: CalculusRequest):
     if req.operation not in {"differentiate", "integrate", "definite_integral"}:
         return {"error": "Unsupported operation. Choose differentiate, integrate, or definite_integral."}
@@ -400,6 +443,7 @@ class LimitRequest(BaseModel):
 
 
 @app.post("/limits")
+@_with_compute_timeout("Limits")
 def calculate_limits(req: LimitRequest):
     try:
         expr = parse_math_expression(req.expression)
@@ -485,6 +529,7 @@ class CriticalPointsRequest(BaseModel):
 
 
 @app.post("/critical-points")
+@_with_compute_timeout("Critical Points")
 def calculate_critical_points(req: CriticalPointsRequest):
     try:
         if req.a >= req.b:
@@ -633,6 +678,7 @@ class TaylorRequest(BaseModel):
 
 
 @app.post("/taylor")
+@_with_compute_timeout("Taylor Series")
 def calculate_taylor(req: TaylorRequest):
     try:
         expr = parse_math_expression(req.expression)
@@ -714,6 +760,7 @@ class RiemannRequest(BaseModel):
 
 
 @app.post("/riemann-sum")
+@_with_compute_timeout("Riemann Sum")
 def calculate_riemann_sum(req: RiemannRequest):
     if req.a >= req.b:
         return {"error": "Lower limit a must be less than upper limit b."}

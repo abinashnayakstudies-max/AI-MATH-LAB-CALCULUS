@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Sparkles, Maximize2, ArrowRight, X, Bot, Send, User } from "lucide-react";
+import { Sparkles, Maximize2, ArrowRight, X, Bot, Send, User, Lightbulb, GraduationCap, Zap, Rocket } from "lucide-react";
 import { clientSolveCopilotQuery } from "../clientMathEngine.js";
 import { API, MathFormula, RichMathText } from "./MathText.jsx";
 
@@ -16,28 +16,28 @@ export function AICopilotView({ onNavigate, initialFormula }) {
       name: "Ada Lovelace",
       role: "Intuitive & Visual Tutor",
       desc: "Metaphors, visual curves, step-by-step encouragement.",
-      icon: "💡"
+      icon: Lightbulb
     },
     {
       id: "gauss",
       name: "Carl Friedrich Gauss",
       role: "Formal Analytical Rigor",
       desc: "Delta-epsilon proofs, formal theorems, strict deduction.",
-      icon: "🎓"
+      icon: GraduationCap
     },
     {
       id: "fourier",
       name: "Joseph Fourier",
       role: "Signals & Transforms Physicist",
       desc: "Frequency response, harmonic synthesis, LTI theorems.",
-      icon: "⚡"
+      icon: Zap
     },
     {
       id: "concise",
       name: "Quick Solver",
       role: "Direct Closed-Form Engine",
       desc: "Instant formulas, bulleted derivation steps, zero fluff.",
-      icon: "🚀"
+      icon: Rocket
     }
   ];
 
@@ -152,8 +152,9 @@ export function AICopilotView({ onNavigate, initialFormula }) {
           </div>
 
           <div className="copilot-level-select">
-            <span className="level-label">Level:</span>
+            <label htmlFor="copilot-level" className="level-label">Level:</label>
             <select
+              id="copilot-level"
               value={level}
               onChange={(e) => setLevel(e.target.value)}
               className="level-dropdown"
@@ -174,7 +175,7 @@ export function AICopilotView({ onNavigate, initialFormula }) {
               className={`persona-card ${persona === p.id ? "active" : ""}`}
               onClick={() => setPersona(p.id)}
             >
-              <span className="persona-icon">{p.icon}</span>
+              <span className="persona-icon" aria-hidden="true">{React.createElement(p.icon, { size: 18 })}</span>
               <div className="persona-info">
                 <strong>{p.name}</strong>
                 <span className="persona-role">{p.role}</span>

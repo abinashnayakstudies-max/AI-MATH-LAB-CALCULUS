@@ -620,7 +620,7 @@ export function SignalExplorer() {
             style={{ flex: 1, padding: "8px 10px", fontSize: "11px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "4px" }}
           >
             <Sparkles size={13} />
-            <span>🎲 Random</span>
+            <span>Random</span>
           </button>
 
           <button
@@ -683,7 +683,7 @@ export function SignalExplorer() {
               <option value="gaussian">Gaussian Wave Packet</option>
             </optgroup>
             <optgroup label="Arbitrary / User Function">
-              <option value="custom">✍️ Custom Mathematical Formula f(t)</option>
+              <option value="custom">Custom Mathematical Formula f(t)</option>
             </optgroup>
           </select>
         </div>

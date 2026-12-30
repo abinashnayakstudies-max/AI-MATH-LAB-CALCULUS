@@ -463,7 +463,7 @@ export function MultivariableVisualizer({ MathFormula: MathFormulaProp }) {
                 <option value="double_well">Double Well Potential</option>
               </optgroup>
               <optgroup label="Custom Expression">
-                <option value="custom">✨ Custom User Formula f(x, y)</option>
+                <option value="custom">Custom User Formula f(x, y)</option>
               </optgroup>
             </select>
           </div>

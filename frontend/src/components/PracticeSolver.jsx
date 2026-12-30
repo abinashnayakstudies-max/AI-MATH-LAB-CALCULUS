@@ -205,9 +205,10 @@ export function PracticeSolver() {
             type="button"
             className={`filter-btn ${practiceTab === "bank" ? "active" : ""}`}
             onClick={() => setPracticeTab("bank")}
-            style={{ padding: "9px 18px", fontSize: "13px" }}
+            style={{ padding: "9px 18px", fontSize: "13px", display: "flex", alignItems: "center", gap: "6px" }}
           >
-            📚 Curated Problem Bank &amp; Step-by-Step Solver
+            <BookOpen size={14} aria-hidden="true" />
+            <span>Curated Problem Bank &amp; Step-by-Step Solver</span>
           </button>
           <button
             type="button"
@@ -215,8 +216,8 @@ export function PracticeSolver() {
             onClick={() => setPracticeTab("arena")}
             style={{ padding: "9px 18px", fontSize: "13px", display: "flex", alignItems: "center", gap: "6px" }}
           >
-            <Zap size={14} style={{ color: "var(--accent-crimson)" }} />
-            <span>⚡ Calculus Arena: Speed Tangents &amp; Extrema Duel</span>
+            <Zap size={14} style={{ color: "var(--accent-crimson)" }} aria-hidden="true" />
+            <span>Calculus Arena: Speed Tangents &amp; Extrema Duel</span>
           </button>
 
           <button
@@ -241,8 +242,8 @@ export function PracticeSolver() {
               color: "#50e3c2"
             }}
           >
-            <Sparkles size={14} />
-            <span>🎲 Generate Fresh Problem</span>
+            <Sparkles size={14} aria-hidden="true" />
+            <span>Generate Fresh Problem</span>
           </button>
         </div>
 
@@ -509,7 +510,8 @@ export function PracticeSolver() {
                               fontWeight: "700"
                             }}
                           >
-                            ✓ Solved
+                            <Check size={12} aria-hidden="true" style={{ verticalAlign: "-1px", marginRight: "3px" }} />
+                            Solved
                           </span>
                         )}
                       </div>

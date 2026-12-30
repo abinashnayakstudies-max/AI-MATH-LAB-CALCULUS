@@ -66,6 +66,12 @@ function parseHash() {
       if (sp.has("expr")) params.expr = sp.get("expr");
       if (sp.has("a")) params.a = sp.get("a");
       if (sp.has("b")) params.b = sp.get("b");
+      if (sp.has("op")) params.op = sp.get("op");
+      if (sp.has("order")) params.order = sp.get("order");
+      if (sp.has("n")) params.n = sp.get("n");
+      if (sp.has("method")) params.method = sp.get("method");
+      if (sp.has("point")) params.point = sp.get("point");
+      if (sp.has("dir")) params.dir = sp.get("dir");
     } catch {}
   }
   if (!hash || hash === "home") return { domain: "home", params };
@@ -156,8 +162,12 @@ function App() {
 
   // Calculus Engine state
   const [calculusExpression, setCalculusExpression] = useState(initialRoute.page === "calculus" && ip.expr ? ip.expr : "3x^3 - 2x + 1");
-  const [calculusOperation, setCalculusOperation] = useState("differentiate");
-  const [calculusOrder, setCalculusOrder] = useState("1");
+  const [calculusOperation, setCalculusOperation] = useState(
+    initialRoute.page === "calculus" && ["differentiate", "integrate", "definite_integral"].includes(ip.op) ? ip.op : "differentiate"
+  );
+  const [calculusOrder, setCalculusOrder] = useState(
+    initialRoute.page === "calculus" && ip.order && Number(ip.order) >= 1 && Number(ip.order) <= 5 ? String(Math.round(Number(ip.order))) : "1"
+  );
   const [calculusA, setCalculusA] = useState(initialRoute.page === "calculus" && ip.a ? ip.a : "0");
   const [calculusB, setCalculusB] = useState(initialRoute.page === "calculus" && ip.b ? ip.b : "3");
   const [calculusResult, setCalculusResult] = useState(null);
@@ -165,8 +175,10 @@ function App() {
 
   // Taylor Series state
   const [taylorExpression, setTaylorExpression] = useState(initialRoute.page === "taylor" && ip.expr ? ip.expr : "sin(x)");
-  const [taylorPoint, setTaylorPoint] = useState(initialRoute.page === "taylor" && ip.a ? ip.a : "0");
-  const [taylorOrder, setTaylorOrder] = useState(5);
+  const [taylorPoint, setTaylorPoint] = useState(initialRoute.page === "taylor" && (ip.point || ip.a) ? (ip.point || ip.a) : "0");
+  const [taylorOrder, setTaylorOrder] = useState(
+    initialRoute.page === "taylor" && ip.order && Number(ip.order) >= 1 && Number(ip.order) <= 12 ? Math.round(Number(ip.order)) : 5
+  );
   const [taylorResult, setTaylorResult] = useState(null);
   const [taylorLoading, setTaylorLoading] = useState(false);
 
@@ -174,16 +186,24 @@ function App() {
   const [riemannExpression, setRiemannExpression] = useState(initialRoute.page === "riemann" && ip.expr ? ip.expr : "x^2");
   const [riemannA, setRiemannA] = useState(initialRoute.page === "riemann" && ip.a ? ip.a : "0");
   const [riemannB, setRiemannB] = useState(initialRoute.page === "riemann" && ip.b ? ip.b : "3");
-  const [riemannN, setRiemannN] = useState(8);
-  const [riemannMethod, setRiemannMethod] = useState("midpoint");
+  const [riemannN, setRiemannN] = useState(
+    initialRoute.page === "riemann" && ip.n && Number(ip.n) >= 2 && Number(ip.n) <= 100 ? Math.round(Number(ip.n)) : 8
+  );
+  const [riemannMethod, setRiemannMethod] = useState(
+    initialRoute.page === "riemann" && ["left", "right", "midpoint", "trapezoid"].includes(ip.method) ? ip.method : "midpoint"
+  );
   const [riemannResult, setRiemannResult] = useState(null);
   const [riemannLoading, setRiemannLoading] = useState(false);
 
   // Limits & Continuity state
   const [limitExpression, setLimitExpression] = useState(initialRoute.page === "limits" && ip.expr ? ip.expr : "sin(x)/x");
-  const [limitPoint, setLimitPoint] = useState(initialRoute.page === "limits" && ip.a ? ip.a : "0");
-  const [limitOperation, setLimitOperation] = useState("limit");
-  const [limitDirection, setLimitDirection] = useState("both");
+  const [limitPoint, setLimitPoint] = useState(initialRoute.page === "limits" && (ip.point || ip.a) ? (ip.point || ip.a) : "0");
+  const [limitOperation, setLimitOperation] = useState(
+    initialRoute.page === "limits" && ["limit", "continuity"].includes(ip.op) ? ip.op : "limit"
+  );
+  const [limitDirection, setLimitDirection] = useState(
+    initialRoute.page === "limits" && ["both", "left", "right"].includes(ip.dir) ? ip.dir : "both"
+  );
   const [limitResult, setLimitResult] = useState(null);
   const [limitLoading, setLimitLoading] = useState(false);
 
@@ -521,24 +541,70 @@ function App() {
     else if (domainMode === "calculus") {
       hash = `#/${activePage}`;
       if (activePage === "mvt") { qs.set("expr", expression); qs.set("a", a); qs.set("b", b); }
-      else if (activePage === "calculus") { qs.set("expr", calculusExpression); qs.set("a", calculusA); qs.set("b", calculusB); }
-      else if (activePage === "taylor") { qs.set("expr", taylorExpression); qs.set("a", taylorPoint); }
-      else if (activePage === "riemann") { qs.set("expr", riemannExpression); qs.set("a", riemannA); qs.set("b", riemannB); }
+      else if (activePage === "calculus") {
+        qs.set("expr", calculusExpression);
+        qs.set("op", calculusOperation);
+        qs.set("order", calculusOrder);
+        if (calculusOperation === "definite_integral") { qs.set("a", calculusA); qs.set("b", calculusB); }
+      }
+      else if (activePage === "taylor") {
+        qs.set("expr", taylorExpression);
+        qs.set("point", taylorPoint);
+        qs.set("order", String(taylorOrder));
+      }
+      else if (activePage === "riemann") {
+        qs.set("expr", riemannExpression);
+        qs.set("a", riemannA);
+        qs.set("b", riemannB);
+        qs.set("n", String(riemannN));
+        qs.set("method", riemannMethod);
+      }
       else if (activePage === "critical") { qs.set("expr", criticalExpression); qs.set("a", criticalA); qs.set("b", criticalB); }
-      else if (activePage === "limits") { qs.set("expr", limitExpression); qs.set("a", limitPoint); }
+      else if (activePage === "limits") {
+        qs.set("expr", limitExpression);
+        qs.set("point", limitPoint);
+        qs.set("op", limitOperation);
+        qs.set("dir", limitDirection);
+      }
     }
     const qStr = qs.toString();
     const url = `${base}${hash}${qStr ? `?${qStr}` : ""}`;
     window.history.replaceState(null, "", `${hash}${qStr ? `?${qStr}` : ""}`);
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(url).then(
-        () => toast.success("Share Link Copied", { description: "Formula and bounds encoded in URL." }),
+        () => toast.success("Share Link Copied", { description: "Formula, bounds, and lab parameters encoded in URL." }),
         () => toast.info("Share URL Ready", { description: "Copy the link from your browser address bar." })
       );
     } else {
       toast.info("Share URL Ready", { description: "Copy the link from your browser address bar." });
     }
-  }, [domainMode, signalsTab, activePage, expression, a, b, calculusExpression, calculusA, calculusB, taylorExpression, taylorPoint, riemannExpression, riemannA, riemannB, criticalExpression, criticalA, criticalB, limitExpression, limitPoint]);
+  }, [domainMode, signalsTab, activePage, expression, a, b, calculusExpression, calculusOperation, calculusOrder, calculusA, calculusB, taylorExpression, taylorPoint, taylorOrder, riemannExpression, riemannA, riemannB, riemannN, riemannMethod, criticalExpression, criticalA, criticalB, limitExpression, limitPoint, limitOperation, limitDirection]);
+
+  const getExportContext = () => {
+    if (domainMode === "signals") {
+      const titles = {
+        explorer: "Signals & Systems · Signal Explorer",
+        convolution: "Signals & Systems · Convolution Lab",
+        lti: "Signals & Systems · LTI System Analyzer",
+        fourier: "Signals & Systems · Fourier Series Lab",
+        polezero: "Signals & Systems · Pole-Zero & Bode Lab"
+      };
+      return { module: titles[signalsTab] || "Signals & Systems", formula: "sin(t)", data: null };
+    }
+    if (domainMode === "calculus") {
+      if (activePage === "calculus") return { module: `Calculus Engine (${calculusOperation})`, formula: calculusExpression, data: calculusResult };
+      if (activePage === "taylor") return { module: `Taylor Series (Order ${taylorOrder})`, formula: taylorExpression, data: taylorResult };
+      if (activePage === "riemann") return { module: `Riemann Sums (${riemannMethod}, n=${riemannN})`, formula: riemannExpression, data: riemannResult };
+      if (activePage === "critical") return { module: "Critical Points & Extrema", formula: criticalExpression, data: criticalResult };
+      if (activePage === "limits") return { module: "Limits & Continuity", formula: limitExpression, data: limitResult };
+      if (activePage === "multivariable") return { module: "3D Vector Calculus", formula: "sin(x)*cos(y)", data: null };
+      return { module: "Mean Value Theorem Explorer", formula: expression, data: result };
+    }
+    if (domainMode === "copilot") return { module: "Guided Math Assistant", formula: expression, data: result };
+    if (domainMode === "practice") return { module: "Practice Arena & Solver", formula: expression, data: null };
+    return { module: "AI Math Lab Overview", formula: expression, data: result };
+  };
+  const exportContext = getExportContext();
 
   return (
     <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${presentationMode ? "presentation-mode" : ""}`}>
@@ -1554,9 +1620,9 @@ function App() {
             <ExportReportModal
               isOpen={exportModalOpen}
               onClose={() => setExportModalOpen(false)}
-              activeModule={activePage}
-              currentFormula={expression}
-              mathData={result}
+              activeModule={exportContext.module}
+              currentFormula={exportContext.formula}
+              mathData={exportContext.data}
             />
           </Suspense>
         )}

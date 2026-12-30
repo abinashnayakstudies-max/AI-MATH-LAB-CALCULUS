@@ -348,6 +348,22 @@ def test_review_regressions():
         with app_mod._rate_lock:
             app_mod._rate_buckets.clear()
 
+    # 13. Bounded compute timeout decorator returns 504 on slow call
+    orig_timeout = app_mod.COMPUTE_TIMEOUT_SEC
+    try:
+        app_mod.COMPUTE_TIMEOUT_SEC = 0.05
+        import time as _time
+        @app_mod._with_compute_timeout("SlowTest")
+        def _slow():
+            _time.sleep(0.25)
+            return {"ok": True}
+        resp_timeout = _slow()
+        assert resp_timeout.status_code == 504
+        print("[PASS] Reliability: compute timeout decorator returned 504 cleanly")
+    finally:
+        app_mod.COMPUTE_TIMEOUT_SEC = orig_timeout
+        _time.sleep(0.25)
+
 if __name__ == "__main__":
     test_root()
     test_health()

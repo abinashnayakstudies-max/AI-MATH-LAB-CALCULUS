@@ -556,25 +556,25 @@ export function SpeedTangentsArena({ MathFormula }) {
           type="button"
           className={`filter-btn ${gameMode === "mvt" ? "active" : ""}`}
           onClick={() => startNewGame("mvt")}
-          style={{ padding: "8px 16px", fontSize: "12px" }}
+          style={{ padding: "8px 16px", fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "6px" }}
         >
-          ⚡ Mode 1: Speed Tangents (MVT Rush)
+          <Zap size={13} aria-hidden="true" /> Mode 1: Speed Tangents (MVT Rush)
         </button>
         <button
           type="button"
           className={`filter-btn ${gameMode === "extrema" ? "active" : ""}`}
           onClick={() => startNewGame("extrema")}
-          style={{ padding: "8px 16px", fontSize: "12px" }}
+          style={{ padding: "8px 16px", fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "6px" }}
         >
-          🎯 Mode 2: Extrema Sniper (f'(x) = 0)
+          <Crosshair size={13} aria-hidden="true" /> Mode 2: Extrema Sniper (f'(x) = 0)
         </button>
         <button
           type="button"
           className={`filter-btn ${gameMode === "riemann" ? "active" : ""}`}
           onClick={() => startNewGame("riemann")}
-          style={{ padding: "8px 16px", fontSize: "12px" }}
+          style={{ padding: "8px 16px", fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "6px" }}
         >
-          📊 Mode 3: Area Blitz (Riemann ∫ f(x) dx)
+          <BarChart2 size={13} aria-hidden="true" /> Mode 3: Area Blitz (Riemann ∫ f(x) dx)
         </button>
       </div>
 
@@ -859,7 +859,7 @@ export function SpeedTangentsArena({ MathFormula }) {
                       color: extremaFound.includes(t.type) ? "#50e3c2" : "#f5efe6"
                     }}
                   >
-                    {extremaFound.includes(t.type) ? "✓ " : "🎯 "} Click {t.type}
+                    {extremaFound.includes(t.type) ? <CheckCircle2 size={12} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: "4px" }} /> : <Crosshair size={12} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: "4px" }} />}Click {t.type}
                   </div>
                 ))}
               </div>
@@ -1024,7 +1024,7 @@ export function SpeedTangentsArena({ MathFormula }) {
           </h3>
           <p style={{ color: "var(--text-dim)", fontSize: "14px", marginBottom: "24px" }}>
             Rank Achieved: <b style={{ color: score >= 4200 ? "#50e3c2" : score >= 2800 ? "var(--accent-amber)" : "var(--accent-crimson)" }}>
-              {score >= 4500 ? "🏆 Grandmaster of Analysis (S-Rank)" : score >= 3000 ? "⭐ Calculus Virtuoso (A-Rank)" : "🌱 Adept Apprentice (B-Rank)"}
+              {score >= 4500 ? "Grandmaster of Analysis (S-Rank)" : score >= 3000 ? "Calculus Virtuoso (A-Rank)" : "Adept Apprentice (B-Rank)"}
             </b>
           </p>
 
