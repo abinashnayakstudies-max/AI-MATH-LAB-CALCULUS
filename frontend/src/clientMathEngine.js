@@ -6,8 +6,93 @@
  */
 
 // ----------------------------------------------------
-// SAFE MATH EXPRESSION COMPILER (1D & 2D)
+// SAFE MATH EXPRESSION COMPILER (PURE AST — NO eval / new Function)
 // ----------------------------------------------------
+
+const MAX_AST_NODES = 120;
+const MAX_DIFF_NODES = 180;
+
+const SAFE_UNARY_FUNCS = {
+  sin: Math.sin,
+  cos: Math.cos,
+  tan: Math.tan,
+  sec: (v) => 1 / Math.cos(v),
+  csc: (v) => 1 / Math.sin(v),
+  cot: (v) => 1 / Math.tan(v),
+  asin: Math.asin,
+  acos: Math.acos,
+  atan: Math.atan,
+  sinh: Math.sinh,
+  cosh: Math.cosh,
+  tanh: Math.tanh,
+  exp: Math.exp,
+  log: Math.log,
+  ln: Math.log,
+  sqrt: Math.sqrt,
+  abs: Math.abs,
+  round: Math.round,
+  floor: Math.floor,
+  ceil: Math.ceil,
+  step: (v) => (v >= -1e-9 ? 1 : 0),
+  u: (v) => (v >= -1e-9 ? 1 : 0),
+  impulse: (v) => (Math.abs(v) < 0.08 ? 1 : 0),
+  delta: (v) => (Math.abs(v) < 0.08 ? 1 : 0),
+  rect: (v) => (Math.abs(v) <= 0.5 + 1e-9 ? 1 : 0),
+  sinc: (v) => (Math.abs(v) < 1e-9 ? 1 : Math.sin(Math.PI * v) / (Math.PI * v)),
+  tri: (v) => Math.max(0, 1 - Math.abs(v)),
+  sgn: Math.sign,
+  sign: Math.sign
+};
+
+const SAFE_BINARY_FUNCS = {
+  pow: Math.pow,
+  max: Math.max,
+  min: Math.min
+};
+
+const KNOWN_FUNCS = new Set([...Object.keys(SAFE_UNARY_FUNCS), ...Object.keys(SAFE_BINARY_FUNCS)]);
+
+function countASTNodes(node) {
+  if (!node) return 0;
+  if (node.type === "num" || node.type === "var" || node.type === "const") return 1;
+  if (node.type === "neg") return 1 + countASTNodes(node.arg);
+  if (node.type === "fn") return 1 + countASTNodes(node.arg);
+  if (node.type === "fn2") return 1 + countASTNodes(node.arg1) + countASTNodes(node.arg2);
+  if (node.type === "bin") return 1 + countASTNodes(node.left) + countASTNodes(node.right);
+  return 1;
+}
+
+function evalAST(node, env) {
+  if (!node) return NaN;
+  switch (node.type) {
+    case "num": return node.value;
+    case "const": return node.name === "pi" ? Math.PI : Math.E;
+    case "var": return Object.prototype.hasOwnProperty.call(env, node.name) ? env[node.name] : NaN;
+    case "neg": return -evalAST(node.arg, env);
+    case "bin": {
+      const l = evalAST(node.left, env);
+      const r = evalAST(node.right, env);
+      switch (node.op) {
+        case "+": return l + r;
+        case "-": return l - r;
+        case "*": return l * r;
+        case "/": return l / r;
+        case "^": return Math.pow(l, r);
+        default: return NaN;
+      }
+    }
+    case "fn": {
+      const fn = SAFE_UNARY_FUNCS[node.name];
+      return fn ? fn(evalAST(node.arg, env)) : NaN;
+    }
+    case "fn2": {
+      const fn2 = SAFE_BINARY_FUNCS[node.name];
+      return fn2 ? fn2(evalAST(node.arg1, env), evalAST(node.arg2, env)) : NaN;
+    }
+    default:
+      return NaN;
+  }
+}
 
 export function normalizeMathExpression(exprStr) {
   if (!exprStr) return "";
@@ -19,86 +104,32 @@ export function normalizeMathExpression(exprStr) {
     .replace(/\u03c0/g, "pi")
     .replace(/\bln\b/gi, "log")
     .replace(/\^/g, "**");
-
-  // Implicit multiplication (skip inside scientific notation like 1e-5)
-  s = s.replace(/(\d+)\s*([a-zA-Z])/g, (m, d, c) => (c.toLowerCase() === "e" ? m : `${d}*${c}`));
-  s = s.replace(/(\d+|\b[xyte]\b)\s*\(/g, "$1*(");
+  s = s.replace(/(\d+(?:\.\d+)?)\s*([a-zA-Z])/g, (m, d, c) => (c.toLowerCase() === "e" ? m : `${d}*${c}`));
+  s = s.replace(/(\d+(?:\.\d+)?)([eE])(?![+-]?\d)/g, "$1*$2");
+  s = s.replace(/(\d+|\b[xytn]\b)\s*\(/g, "$1*(");
   s = s.replace(/\)\s*([0-9a-zA-Z])/g, ")*$1");
   s = s.replace(/\)\s*\(/g, ")*(");
-  s = s.replace(/\b(x|y|t)\s+(sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|exp|log|sqrt|abs|sec|csc|cot)\b/gi, "$1*$2");
   return s;
 }
 
 export function compileMathFunction(exprStr) {
-  if (!exprStr) return null;
-  try {
-    let clean = normalizeMathExpression(exprStr)
-      .replace(/\bpi\b/gi, "Math.PI")
-      .replace(/\b(?<![a-zA-Z0-9_])e(?![a-zA-Z0-9_])/g, "Math.E")
-      .replace(/\bsec\s*\(/gi, "(1/Math.cos(")
-      .replace(/\bcsc\s*\(/gi, "(1/Math.sin(")
-      .replace(/\bcot\s*\(/gi, "(1/Math.tan(");
-
-    // Balance any extra '(' added by sec/csc/cot replacements
-    const replaceTrigReciprocal = (str, fn, rec) => {
-      const re = new RegExp(`\\b${fn}\\s*\\(`, "gi");
-      let out = str;
-      let match;
-      let safety = 0;
-      while ((match = re.exec(out)) && safety++ < 20) {
-        let depth = 1;
-        let idx = match.index + match[0].length;
-        while (idx < out.length && depth > 0) {
-          if (out[idx] === "(") depth++;
-          else if (out[idx] === ")") depth--;
-          idx++;
-        }
-        if (depth === 0) {
-          const inner = out.slice(match.index + match[0].length, idx - 1);
-          const rep = `(1/${rec}(${inner}))`;
-          out = out.slice(0, match.index) + rep + out.slice(idx);
-          re.lastIndex = match.index + rep.length;
-        } else break;
-      }
-      return out;
-    };
-
-    // Re-normalize cleanly without naive sec/csc/cot replace
-    clean = normalizeMathExpression(exprStr)
-      .replace(/\bpi\b/gi, "PI")
-      .replace(/\b(?<![a-zA-Z0-9_])e(?![a-zA-Z0-9_])/g, "E");
-    clean = replaceTrigReciprocal(clean, "sec", "cos");
-    clean = replaceTrigReciprocal(clean, "csc", "sin");
-    clean = replaceTrigReciprocal(clean, "cot", "tan");
-
-    const fn = new Function(
-      "x",
-      `try { with (Math) { const v = (${clean}); return Number.isFinite(v) ? v : NaN; } } catch (err) { return NaN; }`
-    );
-    // Smoke test
-    void fn(0.5);
-    return fn;
-  } catch {
-    return null;
-  }
+  if (!exprStr || String(exprStr).length > 300) return null;
+  const ast = parseMathAST(exprStr, ["x"]);
+  if (!ast) return null;
+  return (xVal) => {
+    const v = evalAST(ast, { x: xVal });
+    return Number.isFinite(v) ? v : NaN;
+  };
 }
 
 export function compile2DFunction(exprStr) {
-  if (!exprStr) return null;
-  try {
-    let clean = normalizeMathExpression(exprStr)
-      .replace(/\bpi\b/gi, "PI")
-      .replace(/\b(?<![a-zA-Z0-9_])e(?![a-zA-Z0-9_])/g, "E");
-    const fn = new Function(
-      "x",
-      "y",
-      `try { with (Math) { const v = (${clean}); return Number.isFinite(v) ? v : NaN; } } catch (err) { return NaN; }`
-    );
-    void fn(0.5, 0.5);
-    return fn;
-  } catch {
-    return null;
-  }
+  if (!exprStr || String(exprStr).length > 300) return null;
+  const ast = parseMathAST(exprStr, ["x", "y"]);
+  if (!ast) return null;
+  return (xVal, yVal) => {
+    const v = evalAST(ast, { x: xVal, y: yVal });
+    return Number.isFinite(v) ? v : NaN;
+  };
 }
 
 // ----------------------------------------------------
@@ -126,7 +157,19 @@ function tokenizeMath(raw) {
     if (/[0-9.]/.test(ch)) {
       let num = "";
       while (i < s.length && /[0-9.]/.test(s[i])) num += s[i++];
-      tokens.push({ type: "num", value: parseFloat(num) });
+      // Support scientific notation like 1e-5 or 2.5E+3 (without eating 2exp(x) or 2e)
+      if (i < s.length && (s[i] === "e" || s[i] === "E")) {
+        const next1 = s[i + 1];
+        const next2 = s[i + 2];
+        if (/[0-9]/.test(next1 || "") || ((next1 === "+" || next1 === "-") && /[0-9]/.test(next2 || ""))) {
+          num += s[i++];
+          if (s[i] === "+" || s[i] === "-") num += s[i++];
+          while (i < s.length && /[0-9]/.test(s[i])) num += s[i++];
+        }
+      }
+      const parsed = parseFloat(num);
+      if (!Number.isFinite(parsed)) return null;
+      tokens.push({ type: "num", value: parsed });
       continue;
     }
     if (/[a-zA-Z]/.test(ch)) {
@@ -135,7 +178,7 @@ function tokenizeMath(raw) {
       tokens.push({ type: "id", value: id.toLowerCase() });
       continue;
     }
-    if ("+-*/^()".includes(ch)) {
+    if ("+-*/^(),".includes(ch)) {
       tokens.push({ type: "op", value: ch });
       i++;
       continue;
@@ -144,11 +187,6 @@ function tokenizeMath(raw) {
   }
 
   // Insert implicit multiplication tokens
-  const knownFns = new Set([
-    "sin", "cos", "tan", "sec", "csc", "cot",
-    "asin", "acos", "atan", "sinh", "cosh", "tanh",
-    "exp", "log", "sqrt", "abs"
-  ]);
   const out = [];
   for (let k = 0; k < tokens.length; k++) {
     const t = tokens[k];
@@ -156,7 +194,7 @@ function tokenizeMath(raw) {
       const prev = out[out.length - 1];
       const prevIsVal =
         prev.type === "num" ||
-        (prev.type === "id" && !knownFns.has(prev.value)) ||
+        (prev.type === "id" && !KNOWN_FUNCS.has(prev.value)) ||
         (prev.type === "op" && prev.value === ")");
       const currIsVal =
         t.type === "num" ||
@@ -171,16 +209,17 @@ function tokenizeMath(raw) {
   return out;
 }
 
-const KNOWN_FUNCS = new Set([
-  "sin", "cos", "tan", "sec", "csc", "cot",
-  "asin", "acos", "atan", "sinh", "cosh", "tanh",
-  "exp", "log", "sqrt", "abs"
-]);
-
-export function parseMathAST(exprStr) {
+export function parseMathAST(exprStr, allowedVars = ["x"]) {
+  if (!exprStr || String(exprStr).length > 300) return null;
   const tokens = tokenizeMath(exprStr);
-  if (!tokens || tokens.length === 0) return null;
+  if (!tokens || tokens.length === 0 || tokens.length > 200) return null;
+  const varSet = new Set(allowedVars);
   let pos = 0;
+  let nodeCount = 0;
+  const guard = (node) => {
+    if (++nodeCount > MAX_AST_NODES) throw new Error("AST node limit exceeded");
+    return node;
+  };
 
   const peek = () => tokens[pos];
   const consume = () => tokens[pos++];
@@ -192,7 +231,7 @@ export function parseMathAST(exprStr) {
       const op = consume().value;
       const right = parseMulDiv();
       if (!right) return null;
-      left = { type: "bin", op, left, right };
+      left = guard({ type: "bin", op, left, right });
     }
     return left;
   }
@@ -204,7 +243,7 @@ export function parseMathAST(exprStr) {
       const op = consume().value;
       const right = parseUnary();
       if (!right) return null;
-      left = { type: "bin", op, left, right };
+      left = guard({ type: "bin", op, left, right });
     }
     return left;
   }
@@ -218,8 +257,8 @@ export function parseMathAST(exprStr) {
       consume();
       const arg = parseUnary();
       if (!arg) return null;
-      if (arg.type === "num") return { type: "num", value: -arg.value };
-      return { type: "neg", arg };
+      if (arg.type === "num") return guard({ type: "num", value: -arg.value });
+      return guard({ type: "neg", arg });
     }
     return parsePow();
   }
@@ -231,7 +270,7 @@ export function parseMathAST(exprStr) {
       consume();
       const exp = parseUnary();
       if (!exp) return null;
-      return { type: "bin", op: "^", left: base, right: exp };
+      return guard({ type: "bin", op: "^", left: base, right: exp });
     }
     return base;
   }
@@ -241,20 +280,33 @@ export function parseMathAST(exprStr) {
     if (!t) return null;
     if (t.type === "num") {
       consume();
-      return { type: "num", value: t.value };
+      return guard({ type: "num", value: t.value });
     }
     if (t.type === "id") {
       consume();
-      if (KNOWN_FUNCS.has(t.value) && peek() && peek().type === "op" && peek().value === "(") {
-        consume();
-        const arg = parseAddSub();
-        if (!arg || !peek() || peek().value !== ")") return null;
-        consume();
-        return { type: "fn", name: t.value, arg };
+      if (peek() && peek().type === "op" && peek().value === "(") {
+        if (Object.prototype.hasOwnProperty.call(SAFE_BINARY_FUNCS, t.value)) {
+          consume();
+          const arg1 = parseAddSub();
+          if (!arg1 || !peek() || peek().value !== ",") return null;
+          consume();
+          const arg2 = parseAddSub();
+          if (!arg2 || !peek() || peek().value !== ")") return null;
+          consume();
+          return guard({ type: "fn2", name: t.value, arg1, arg2 });
+        }
+        if (Object.prototype.hasOwnProperty.call(SAFE_UNARY_FUNCS, t.value)) {
+          consume();
+          const arg = parseAddSub();
+          if (!arg || !peek() || peek().value !== ")") return null;
+          consume();
+          return guard({ type: "fn", name: t.value, arg });
+        }
+        return null;
       }
-      if (t.value === "x") return { type: "var", name: "x" };
-      if (t.value === "pi") return { type: "const", name: "pi" };
-      if (t.value === "e") return { type: "const", name: "e" };
+      if (varSet.has(t.value)) return guard({ type: "var", name: t.value });
+      if (t.value === "pi") return guard({ type: "const", name: "pi" });
+      if (t.value === "e") return guard({ type: "const", name: "e" });
       return null;
     }
     if (t.type === "op" && t.value === "(") {
@@ -267,7 +319,12 @@ export function parseMathAST(exprStr) {
     return null;
   }
 
-  const ast = parseAddSub();
+  let ast;
+  try {
+    ast = parseAddSub();
+  } catch {
+    return null;
+  }
   if (!ast || pos !== tokens.length) return null;
   return ast;
 }
@@ -529,6 +586,7 @@ export function symbolicDifferentiate(exprStr, order = 1) {
   const rulesSet = collectUsedRules(curr);
   for (let k = 0; k < Math.max(1, Math.min(6, order)); k++) {
     curr = simplifyAST(diffAST(curr));
+    if (countASTNodes(curr) > MAX_DIFF_NODES) return null;
   }
   const deriv = astToString(curr);
   const latex = astToLatex(curr);
@@ -738,6 +796,7 @@ export function clientEvaluateMVT(expr, a, b) {
   try {
     const numA = Number(a);
     const numB = Number(b);
+    if (!Number.isFinite(numA) || !Number.isFinite(numB) || !(numA < numB)) return null;
     const fa = f(numA);
     const fb = f(numB);
     const secant = (fb - fa) / (numB - numA);
@@ -1200,6 +1259,7 @@ export function clientCalculateRiemann(expr, a, b, n = 8, method = "midpoint") {
   try {
     const numA = Number(a);
     const numB = Number(b);
+    if (!Number.isFinite(numA) || !Number.isFinite(numB) || !(numA < numB)) return null;
     const numN = Math.max(Number(n) || 8, 1);
     const dx = (numB - numA) / numN;
     let sum = 0;
@@ -1308,7 +1368,7 @@ export const RANDOM_SIGNAL_PRESETS = [
   },
   {
     name: "Triangular Bartlett Pulse",
-    formula: "abs(t) <= 2 ? (1 - abs(t) / 2) : 0",
+    formula: "tri(t / 2)",
     latex: "x(t) = \\max(0, 1 - |t|/2)",
     domain: "continuous",
     desc: "Autocorrelation of a rectangular pulse; yields a sinc^2(ω) power spectral density."
@@ -1378,21 +1438,21 @@ export const RANDOM_SIGNAL_PRESETS = [
   },
   {
     name: "Discrete Comb Sampler",
-    formula: "(Math.round(n) % 3 === 0) ? 1 : 0",
+    formula: "rect(n) + rect(n - 3) + rect(n + 3) + rect(n - 6) + rect(n + 6)",
     latex: "x[n] = \\sum_k \\delta[n - 3k]",
     domain: "discrete",
     desc: "Periodic discrete impulse train modeling downsampling and spectral replica imaging."
   },
   {
     name: "Discrete Windowed Burst",
-    formula: "abs(n) <= 6 ? sin(0.9 * n) * (1 - abs(n)/7) : 0",
+    formula: "sin(0.9 * n) * tri(n / 7)",
     latex: "x[n] = \\sin(0.9n)(1 - |n|/7)",
     domain: "discrete",
     desc: "Triangularly tapered finite-length discrete sinusoidal burst."
   },
   {
     name: "Logarithmic Compression Curve",
-    formula: "t >= 0 ? log(1 + 2 * t) : -log(1 - 2 * t)",
+    formula: "sgn(t) * log(1 + 2 * abs(t))",
     latex: "x(t) = \\text{sgn}(t) \\ln(1 + 2|t|)",
     domain: "continuous",
     desc: "Non-linear companding characteristic used in telecommunications audio quantization."
@@ -1400,46 +1460,13 @@ export const RANDOM_SIGNAL_PRESETS = [
 ];
 
 export function compileSignalFunction(exprStr) {
-  if (!exprStr) return null;
-  try {
-    let clean = exprStr
-      .replace(/\^/g, "**")
-      .replace(/\bpi\b/gi, "Math.PI")
-      .replace(/\b(?<![a-zA-Z0-9_])e(?![a-zA-Z0-9_])/g, "Math.E")
-      .replace(/\bstep\(/gi, "__step(")
-      .replace(/\bu\(/gi, "__step(")
-      .replace(/\bimpulse\(/gi, "__impulse(")
-      .replace(/\bdelta\(/gi, "__impulse(")
-      .replace(/\brect\(/gi, "__rect(")
-      .replace(/\bsinc\(/gi, "__sinc(")
-      .replace(/\btri\(/gi, "__tri(")
-      .replace(/\bsgn\(/gi, "Math.sign(")
-      .replace(/\bsign\(/gi, "Math.sign(")
-      .replace(/\bln\(/gi, "Math.log(")
-      .replace(/\b(\d+)([tTnN])\b/g, "$1*$2");
-
-    return new Function(
-      "t",
-      "n",
-      `
-      const __step = (v) => (v >= -1e-9 ? 1 : 0);
-      const __impulse = (v) => (Math.abs(v) < 0.08 ? 1 : 0);
-      const __rect = (v) => (Math.abs(v) <= 0.5 + 1e-9 ? 1 : 0);
-      const __sinc = (v) => (Math.abs(v) < 1e-9 ? 1 : Math.sin(Math.PI * v) / (Math.PI * v));
-      const __tri = (v) => Math.max(0, 1 - Math.abs(v));
-      try {
-        with (Math) {
-          const val = (${clean});
-          return Number.isFinite(val) ? val : 0;
-        }
-      } catch (err) {
-        return 0;
-      }
-      `
-    );
-  } catch {
-    return null;
-  }
+  if (!exprStr || String(exprStr).length > 300) return null;
+  const ast = parseMathAST(exprStr, ["t", "n", "x"]);
+  if (!ast) return null;
+  return (tVal, nVal = tVal) => {
+    const v = evalAST(ast, { t: tVal, n: nVal, x: tVal });
+    return Number.isFinite(v) ? v : 0;
+  };
 }
 
 export function clientGenerateSignal({
@@ -1508,6 +1535,8 @@ export function clientGenerateSignal({
         return amp * Math.exp(-0.5 * tVal * tVal);
       case "damped_cosine":
         return amp * Math.exp(-Math.abs(dec) * Math.abs(tVal)) * Math.cos(freq * tVal + ph);
+      case "damped_sine":
+        return amp * Math.exp(-Math.abs(dec) * Math.abs(tVal)) * Math.cos(freq * tVal + ph);
       case "triangle":
         return Math.abs(tVal) <= w ? amp * (1 - Math.abs(tVal) / w) : 0;
       case "sawtooth": {
@@ -1524,8 +1553,7 @@ export function clientGenerateSignal({
 
   const original_samples = [];
   const transformed_samples = [];
-  const rev = timeReversal ? -1 : 1;
-  const aScale = Number(timeScaling) || 1;
+  const scaleA = timeReversal ? -Math.abs(Number(timeScaling) || 1) : (Number(timeScaling) || 1);
   const tShift = Number(timeShift) || 0;
   const yScale = Number(ampScale) || 1;
 
@@ -1535,7 +1563,7 @@ export function clientGenerateSignal({
   for (let i = 0; i < t_axis.length; i++) {
     const tv = t_axis[i];
     const yOrig = evalBase(tv);
-    const tArg = rev * (aScale * tv - tShift);
+    const tArg = scaleA * (tv - tShift);
     const yTrans = yScale * evalBase(tArg);
 
     const ptOrig = { t: Number(tv.toFixed(4)), y: Number((Number.isFinite(yOrig) ? yOrig : 0).toFixed(4)) };
@@ -1775,6 +1803,38 @@ export function clientAnalyzeLTI(systemId = "delay", domain = "continuous") {
       time_invariance_proof: "Shift input by t_0: x(t - t_0) \\implies y(t) = x(t - t_0 - 1) = y(t - t_0). Invariant.",
       causality_proof: "Output at time t depends strictly on past input at t - 1. Never references future values.",
       stability_proof: "\\int_{-\\infty}^{\\infty} |h(t)|\\,dt = 1 < \\infty. System is strictly BIBO stable."
+    },
+    accumulator: {
+      id: "accumulator",
+      name: "Accumulator / Discrete Integrator",
+      equation_latex: "y[n] = \\sum_{k=-\\infty}^n x[k]",
+      linear: true,
+      time_invariant: true,
+      causal: true,
+      stable: false,
+      memory: "Dynamic (Infinite Memory)",
+      impulse_response: "h[n] = u[n]",
+      step_response: "s[n] = (n + 1) u[n]",
+      linearity_proof: "Summation is a linear operator: \\sum (a x_1 + b x_2) = a \\sum x_1 + b \\sum x_2.",
+      time_invariance_proof: "Shifting the input shifts the summation index identically.",
+      causality_proof: "Upper limit of summation is n; no future samples k > n are used.",
+      stability_proof: "Step input u[n] produces unbounded ramp y[n] = n + 1 \\to \\infty. BIBO Unstable."
+    },
+    time_compressor: {
+      id: "time_compressor",
+      name: "Time Compressor / Decimator",
+      equation_latex: "y[n] = x[2n]",
+      linear: true,
+      time_invariant: false,
+      causal: false,
+      stable: true,
+      memory: "Dynamic",
+      impulse_response: "Time-varying kernel h[n, k]",
+      step_response: "s[n] = u[2n] = u[n]",
+      linearity_proof: "T\\{a x_1 + b x_2\\} = a x_1[2n] + b x_2[2n] = a y_1[n] + b y_2[n]. Superposition holds.",
+      time_invariance_proof: "Delaying input by 1 yields x[2n - 1] \\neq x[2(n - 1)] = y[n - 1]. Time-varying.",
+      causality_proof: "At n = 2, y[2] = x[4] requires future sample x[4]. Non-causal.",
+      stability_proof: "|x[n]| \\le B \\implies |x[2n]| \\le B. BIBO stable."
     },
     integrator: {
       id: "integrator",

@@ -21,6 +21,7 @@ export function WebAudioDSP({ waveform, harmonics, fundamentalFreq, amplitude })
   const filterNodeRef = useRef(null);
   const micStreamRef = useRef(null);
   const micAnalyserRef = useRef(null);
+  const stopTimeoutRef = useRef(null);
   const canvasRef = useRef(null);
   const animationFrameRef = useRef(null);
 
@@ -137,15 +138,21 @@ export function WebAudioDSP({ waveform, harmonics, fundamentalFreq, amplitude })
 
   // Stop sound synthesis
   const stopAudio = useCallback(() => {
+    if (stopTimeoutRef.current) {
+      clearTimeout(stopTimeoutRef.current);
+      stopTimeoutRef.current = null;
+    }
     if (gainNodeRef.current && audioCtxRef.current && oscRef.current) {
       const ctx = audioCtxRef.current;
+      const oscToStop = oscRef.current;
+      oscRef.current = null;
       gainNodeRef.current.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.06);
-      setTimeout(() => {
+      stopTimeoutRef.current = setTimeout(() => {
         try {
-          oscRef.current?.stop();
-          oscRef.current?.disconnect();
+          oscToStop.stop();
+          oscToStop.disconnect();
         } catch (_) {}
-        oscRef.current = null;
+        stopTimeoutRef.current = null;
         setIsPlaying(false);
       }, 70);
     } else {
@@ -237,19 +244,29 @@ export function WebAudioDSP({ waveform, harmonics, fundamentalFreq, amplitude })
     };
   }, [isMicActive]);
 
-  // Clean up audio nodes on unmount
+  // Clean up audio nodes & AudioContext on unmount
   useEffect(() => {
     return () => {
+      if (stopTimeoutRef.current) {
+        clearTimeout(stopTimeoutRef.current);
+        stopTimeoutRef.current = null;
+      }
       if (oscRef.current) {
         try {
           oscRef.current.stop();
+          oscRef.current.disconnect();
         } catch (_) {}
+        oscRef.current = null;
       }
       if (micStreamRef.current) {
         micStreamRef.current.getTracks().forEach((t) => t.stop());
       }
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
+      }
+      if (audioCtxRef.current) {
+        try { audioCtxRef.current.close(); } catch (_) {}
+        audioCtxRef.current = null;
       }
     };
   }, []);

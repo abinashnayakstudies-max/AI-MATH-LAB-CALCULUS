@@ -19,9 +19,15 @@ def preprocess_expression(expression: str) -> str:
     expr = re.sub(r'\bln\b', 'log', expr)
     expr = expr.replace("^", "**")
 
-    # Implicit multiplication conversions:
+    # Implicit multiplication conversions (preserve scientific notation like 1e-5 / 2.5E+3):
     # 1. Number directly before variable, constant, or function: 2x -> 2*x, 3sin(x) -> 3*sin(x), 4pi -> 4*pi
-    expr = re.sub(r'(\d+)\s*([a-zA-Z])', r'\1*\2', expr)
+    expr = re.sub(
+        r'(\d+(?:\.\d+)?)\s*([a-zA-Z_])',
+        lambda m: m.group(0) if (m.group(2) in ("e", "E") and not any(c.isspace() for c in m.group(0))) else f"{m.group(1)}*{m.group(2)}",
+        expr,
+    )
+    # Wait: re-handle explicit 2e^x / 2exp(x) / 2e followed by non-digit/non-sign:
+    expr = re.sub(r'(\d+(?:\.\d+)?)([eE])(?![+-]?\d)', r'\1*\2', expr)
     # 2. Number or variable directly before open parenthesis: 2(x+1) -> 2*(x+1), x(x+1) -> x*(x+1)
     expr = re.sub(r'(\d+|\bx\b)\s*\(', r'\1*(', expr)
     # 3. Close parenthesis directly before number, variable, or function: (x+1)x -> (x+1)*x, (x+1)2 -> (x+1)*2
@@ -34,10 +40,15 @@ def preprocess_expression(expression: str) -> str:
     return expr
 
 
+MAX_AST_NODES = 120
+
+
 def parse_math_expression(expression: str):
     """Safely parse arithmetic and elementary functions using Python AST."""
     cleaned = preprocess_expression(expression)
     tree = ast.parse(cleaned, mode="eval")
+    if sum(1 for _ in ast.walk(tree)) > MAX_AST_NODES:
+        raise ValueError("Expression is too complex.")
 
     allowed_functions = {
         "sin": sp.sin, "cos": sp.cos, "tan": sp.tan,
@@ -65,14 +76,21 @@ def parse_math_expression(expression: str):
             raise ValueError(f"Unsupported symbol '{node.id}'. Supported symbols: x, pi, e.")
         if isinstance(node, ast.BinOp) and type(node.op) in binary_ops:
             left, right = visit(node.left), visit(node.right)
-            if isinstance(node.op, ast.Pow) and hasattr(right, "is_number") and right.is_number:
-                exp_val = None
-                try:
-                    exp_val = float(right)
-                except (TypeError, ValueError):
+            if isinstance(node.op, ast.Pow):
+                if hasattr(right, "is_number") and right.is_number:
                     exp_val = None
-                if exp_val is not None and (not np.isfinite(exp_val) or abs(exp_val) > 100):
-                    raise ValueError("Exponent magnitude must not exceed 100.")
+                    try:
+                        exp_val = float(right)
+                    except (TypeError, ValueError):
+                        exp_val = None
+                    if exp_val is not None and (not np.isfinite(exp_val) or abs(exp_val) > 100):
+                        raise ValueError("Exponent magnitude must not exceed 100.")
+                    # Guard chained integer power towers like (((10^100)^100)^100) before evaluation
+                    if isinstance(left, sp.Integer) and left != 0 and abs(int(left)) > 1 and exp_val is not None and exp_val > 0:
+                        if abs(int(left)).bit_length() * exp_val > 1024:
+                            raise ValueError("Power expression exceeds safe magnitude limit.")
+                elif isinstance(left, sp.Pow) or isinstance(right, sp.Pow):
+                    raise ValueError("Nested power towers are not supported.")
             return binary_ops[type(node.op)](left, right)
         if isinstance(node, ast.UnaryOp) and type(node.op) in unary_ops:
             return unary_ops[type(node.op)](visit(node.operand))
@@ -108,6 +126,8 @@ def safe_eval_signal_expression(expr_str: str, t_val: float) -> float:
     cleaned = re.sub(r'(\bt\b|\bn\b)\s*\(', r'\1*(', cleaned)
     cleaned = re.sub(r'\b(t|n)\s+([a-zA-Z_]\w*)', r'\1*\2', cleaned)
     tree = ast.parse(cleaned, mode="eval")
+    if sum(1 for _ in ast.walk(tree)) > MAX_AST_NODES:
+        raise ValueError("Expression is too complex.")
 
     allowed_funcs = {
         "sin": lambda v: float(np.sin(v)),

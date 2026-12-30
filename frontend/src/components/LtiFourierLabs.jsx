@@ -23,7 +23,7 @@ export function LTIAnalyzer() {
       });
       if (res.ok) {
         const d = await res.json();
-        setData(d);
+        if (d && !d.error) setData(d);
       }
     } catch {
       if (!local) {
@@ -93,7 +93,12 @@ export function LTIAnalyzer() {
             SYSTEM BLOCK DIAGRAM:
           </span>
           <svg viewBox="0 0 320 90" style={{ width: "100%", height: "auto", display: "block", background: "rgba(13, 11, 14, 0.7)", borderRadius: "var(--radius-sm)" }}>
-            <line x1="20" y1="45" x2="100" y2="45" stroke="#f5efe6" strokeWidth="2" markerEnd="url(#arrow)" />
+            <defs>
+              <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                <path d="M0,0 L0,6 L6,3 z" fill="#f5efe6" />
+              </marker>
+            </defs>
+            <line x1="20" y1="45" x2="94" y2="45" stroke="#f5efe6" strokeWidth="2" markerEnd="url(#arrow)" />
             <text x="50" y="36" fill="#f5efe6" fontSize="11" fontFamily="JetBrains Mono, monospace">x[n]</text>
 
             <rect x="100" y="20" width="120" height="50" rx="8" fill="rgba(120, 29, 57, 0.3)" stroke="var(--accent-crimson)" strokeWidth="1.5" />
@@ -337,7 +342,7 @@ export function FourierLab() {
       });
       if (res.ok) {
         const d = await res.json();
-        setData(d);
+        if (d && !d.error) setData(d);
       }
     } catch {
       if (!local) {

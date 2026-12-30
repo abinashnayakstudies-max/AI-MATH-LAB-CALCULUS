@@ -303,21 +303,33 @@ export function FloatingAICopilot({ onNavigate }) {
     setLoading(true);
 
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
       const res = await fetch(`${API}/ai/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, persona: "ada", level: "undergraduate" })
+        body: JSON.stringify({ message: text, persona: "ada", level: "undergraduate" }),
+        signal: controller.signal
       });
-      const data = await res.json();
+      clearTimeout(timeoutId);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && !data.error) {
+          setQuickMessages(prev => [...prev, {
+            sender: "ai",
+            text: data.reply || "Computation completed.",
+            actions: data.actions || []
+          }]);
+          return;
+        }
+      }
+      throw new Error("Fallback to client AST assistant");
+    } catch {
+      const solved = clientSolveCopilotQuery(text, "ada", "undergraduate");
       setQuickMessages(prev => [...prev, {
         sender: "ai",
-        text: data.reply || "Computation completed.",
-        actions: data.actions || []
-      }]);
-    } catch (e) {
-      setQuickMessages(prev => [...prev, {
-        sender: "ai",
-        text: `Analysis ready in **Math Assistant** workspace.`
+        text: solved.reply,
+        actions: solved.actions || []
       }]);
     } finally {
       setLoading(false);
@@ -364,7 +376,7 @@ export function FloatingAICopilot({ onNavigate }) {
                         key={aIdx}
                         type="button"
                         className="floating-act-btn"
-                        onClick={() => { setIsOpen(false); onNavigate(act.domain, act.page || act.sub); }}
+                        onClick={() => { setIsOpen(false); onNavigate(act.domain, act.page || act.sub, act.formula); }}
                       >
                         {act.label}
                       </button>

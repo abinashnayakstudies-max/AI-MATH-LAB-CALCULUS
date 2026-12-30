@@ -738,7 +738,7 @@ export function PoleZeroBodeLab() {
             ) : (
               <div>
                 <span className="badge-tag">IMPULSE h(t) &amp; STEP s(t) RESPONSE</span>
-                <svg viewBox={`0 0 ${BW} ${BH + 70}`} style={{ width: "100%", height: "auto", marginTop: "6px", background: "#0a090d", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.08)" }}>
+                <svg viewBox={`0 0 ${BW} ${BH}`} style={{ width: "100%", height: "auto", marginTop: "6px", background: "#0a090d", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.08)" }}>
                   <line x1={bPad.l} y1={ty(0)} x2={BW - bPad.r} y2={ty(0)} stroke="rgba(245,239,230,0.35)" />
                   <path d={hPath} fill="none" stroke="#c23b60" strokeWidth="2.2" />
                   <path d={stepPath} fill="none" stroke="#50e3c2" strokeWidth="2.2" strokeDasharray="6 3" />

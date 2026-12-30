@@ -248,6 +248,69 @@ def test_signals_fourier():
     assert len(data["plot_points"]) > 0
     print(f"[PASS] Fourier Series square wave: harmonics={len(data['coefficients'])}, MSE={data['mse_error']}")
 
+def test_review_regressions():
+    # 1. /ai/analyze route is registered and Euler's formula has no tab corruption in \theta
+    paths = {route.path for route in app.routes}
+    assert "/ai/analyze" in paths, "/ai/analyze route missing from FastAPI app"
+    r_ai = client.post("/ai/analyze", json={"message": "explain euler's formula", "persona": "ada", "level": "undergraduate"})
+    assert r_ai.status_code == 200
+    ai_json = r_ai.json()
+    reply_text = str(ai_json)
+    assert "\t" not in reply_text, f"Tab corruption found in /ai/analyze response: {reply_text!r}"
+    print("[PASS] Regression: /ai/analyze registered and free of tab corruption")
+
+    # 2. /function-value rejects NaN/Inf and out-of-range x with 422
+    r_inf = client.post("/function-value", json={"expression": "x^2", "x": 1e9})
+    assert r_inf.status_code == 422
+    print("[PASS] Regression: /function-value enforces finite bounds")
+
+    # 3. Chained integer power tower rejected safely
+    r_pow = client.post("/calculus", json={"expression": "(((10^100)^100)^100)", "operation": "differentiate", "order": 1})
+    assert r_pow.status_code == 200
+    assert "error" in r_pow.json()
+    print("[PASS] Regression: chained power tower rejected:", r_pow.json()["error"])
+
+    # 4. Limits: 1/x^2 as x -> 0 should return +oo (not indeterminate from oo - oo)
+    r_lim = client.post("/limits", json={"expression": "1/x^2", "point": "0", "operation": "limit", "direction": "both"})
+    assert r_lim.status_code == 200
+    assert "oo" in r_lim.json().get("result", "") or "∞" in r_lim.json().get("result", "") or "inf" in r_lim.json().get("result", "").lower()
+    print("[PASS] Regression: limit 1/x^2 as x->0 =", r_lim.json().get("result"))
+
+    # 5. Scientific notation + spaced 2 e^x parsed cleanly
+    r_sci = client.post("/function-value", json={"expression": "1e-5*x", "x": 1e5})
+    assert r_sci.status_code == 200
+    assert abs(r_sci.json()["value"] - 1.0) < 1e-6
+    r_exp_sp = client.post("/function-value", json={"expression": "2 e^x", "x": 0.0})
+    assert r_exp_sp.status_code == 200
+    assert abs(r_exp_sp.json()["value"] - 2.0) < 1e-6
+    print("[PASS] Regression: scientific notation 1e-5*x and spaced '2 e^x' OK")
+
+    # 6. Signals generate rejects time_start >= time_end
+    r_rng = client.post("/signals/generate", json={
+        "signal_type": "step", "domain": "continuous", "time_start": 3.0, "time_end": 1.0
+    })
+    assert r_rng.status_code == 200
+    assert "error" in r_rng.json()
+    print("[PASS] Regression: signals/generate rejects time_start >= time_end")
+
+    # 7. Discrete convolution does not silently clip output to [-10, 10]
+    r_conv = client.post("/signals/convolution", json={
+        "preset_x": "rect", "preset_h": "rect", "domain": "discrete", "current_shift": 0.0
+    })
+    assert r_conv.status_code == 200
+    out_ns = [pt["n"] for pt in r_conv.json()["output_points"]]
+    assert min(out_ns) <= -11 and max(out_ns) >= 11, f"Expected full range beyond [-10, 10], got [{min(out_ns)}, {max(out_ns)}]"
+    print(f"[PASS] Regression: discrete convolution range unclipped [{min(out_ns)}, {max(out_ns)}]")
+
+    # 8. Signal AST rejects overly complex expressions (> 120 nodes)
+    from math_parser import safe_eval_signal_expression
+    try:
+        safe_eval_signal_expression("+".join(["t"] * 65), 1.0)
+        raise AssertionError("Expected ValueError for overly complex signal expression")
+    except ValueError:
+        pass
+    print("[PASS] Regression: signal AST node cap enforced")
+
 if __name__ == "__main__":
     test_root()
     test_health()
@@ -264,4 +327,5 @@ if __name__ == "__main__":
     test_practice_mode()
     test_security_and_limits()
     test_edge_cases_and_custom_convolution()
-    print("\nALL BACKEND UNIT TESTS (CALCULUS + SIGNALS + FOURIER + LTI + PRACTICE + SECURITY + EDGE CASES) PASSED WITH 100% SUCCESS!")
+    test_review_regressions()
+    print("\nALL BACKEND UNIT TESTS (CALCULUS + SIGNALS + FOURIER + LTI + PRACTICE + SECURITY + EDGE CASES + REGRESSIONS) PASSED WITH 100% SUCCESS!")

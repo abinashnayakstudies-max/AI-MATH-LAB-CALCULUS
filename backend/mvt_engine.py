@@ -27,7 +27,7 @@ MODEL_AVAILABLE = False
 
 if os.path.exists(MODEL_PATH):
     try:
-        model.load_state_dict(torch.load(MODEL_PATH, map_location="cpu"))
+        model.load_state_dict(torch.load(MODEL_PATH, map_location="cpu", weights_only=True))
         model.eval()
         MODEL_AVAILABLE = True
     except Exception as e:

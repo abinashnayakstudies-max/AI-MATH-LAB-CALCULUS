@@ -173,7 +173,7 @@ export function SpeedTangentsArena({ MathFormula }) {
         const trueC = Math.acos(ratio) / w;
         return {
           name: `f(x) = ${A}sin(${w}x)`,
-          latex: `f(x) = ${A}\sin(${w}x)`,
+          latex: `f(x) = ${A}\\sin(${w}x)`,
           f,
           df,
           a,
@@ -225,7 +225,7 @@ export function SpeedTangentsArena({ MathFormula }) {
       const trueArea = (p * Math.pow(b, 3)) / 3 + 0.5 * b;
       return {
         name: `f(x) = ${p}x² + 0.5 on [0, ${b}]`,
-        latex: `\int_0^{${b}} (${p}x^2 + 0.5)\,dx \approx ${trueArea.toFixed(2)}`,
+        latex: `\\int_0^{${b}} (${p}x^2 + 0.5)\\,dx \\approx ${trueArea.toFixed(2)}`,
         f,
         a: 0,
         b,
@@ -233,6 +233,112 @@ export function SpeedTangentsArena({ MathFormula }) {
       };
     }
   }
+
+  const startNewGame = (mode = gameMode) => {
+    const nextMode = typeof mode === "string" ? mode : gameMode;
+    setGameMode(nextMode);
+    const fresh = createProblem(nextMode);
+    setProblem(fresh);
+    setRound(1);
+    setScore(0);
+    setStreak(0);
+    setMaxStreak(0);
+    setRoundHistory([]);
+    setExtremaFound([]);
+    setLastResult(null);
+    if (nextMode === "mvt") setUserGuess((fresh.a + fresh.b) / 2);
+    else if (nextMode === "riemann") setUserGuess(Number((fresh.trueArea * 0.75).toFixed(2)));
+    else setUserGuess(0);
+    setTimeLeft(nextMode === "extrema" ? 20 : 15);
+    setGameState("playing");
+  };
+
+  const submitGuess = () => {
+    if (gameState !== "playing") return;
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+
+    let accuracy = 0;
+    let trueVal = "";
+    let guessLabel = Number(userGuess).toFixed(2);
+    if (gameMode === "mvt") {
+      const target = problem.trueC ?? (problem.a + problem.b) / 2;
+      accuracy = Math.max(0, Math.min(100, Math.round(100 - Math.abs(userGuess - target) * 55)));
+      trueVal = Number(target).toFixed(2);
+    } else if (gameMode === "riemann") {
+      const target = problem.trueArea || 1;
+      accuracy = Math.max(0, Math.min(100, Math.round(100 - (Math.abs(userGuess - target) / target) * 100)));
+      trueVal = Number(target).toFixed(2);
+    } else {
+      const totalTargets = (problem.targets || []).length || 1;
+      accuracy = Math.round((extremaFound.length / totalTargets) * 100);
+      trueVal = `${extremaFound.length}/${totalTargets}`;
+      guessLabel = trueVal;
+    }
+
+    const timeBonus = Math.max(0, Math.round(timeLeft * 20));
+    const points = Math.round(accuracy * 10 + (accuracy >= 70 ? timeBonus : 0));
+    const nextStreak = accuracy >= 70 ? streak + 1 : 0;
+    const rank =
+      accuracy >= 95 ? "S-Rank Precision!" :
+      accuracy >= 80 ? "A-Rank Sharp!" :
+      accuracy >= 60 ? "Solid Estimate" : "Keep Practicing";
+
+    if (accuracy >= 70) sounds.success();
+    else sounds.miss();
+
+    setScore((prev) => {
+      const updated = prev + points;
+      setHighScore((hs) => {
+        if (updated > hs) {
+          try { localStorage.setItem("ai_math_arena_high_score", String(updated)); } catch (_) {}
+          return updated;
+        }
+        return hs;
+      });
+      return updated;
+    });
+    setStreak(nextStreak);
+    setMaxStreak((ms) => Math.max(ms, nextStreak));
+    setRoundHistory((h) => [...h, { round, accuracy, points }]);
+    setLastResult({ accuracy, points, rank, userGuess: guessLabel, trueVal });
+    setGameState("round_result");
+  };
+
+  // Countdown timer driven cleanly with unmount cleanup
+  useEffect(() => {
+    if (gameState !== "playing") {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      return;
+    }
+    timerRef.current = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(timerRef.current);
+          timerRef.current = null;
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [gameState, round]);
+
+  useEffect(() => {
+    if (gameState === "playing" && timeLeft === 0) {
+      submitGuess();
+    }
+  }, [timeLeft, gameState]);
 
   const nextRound = () => {
     if (round >= totalRounds) {

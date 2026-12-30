@@ -41,13 +41,37 @@ jobs:
                       and not (fn == "SpeedTangentsArena.jsx" and t == "MathFormula")
                   ]
                   hooks = sorted(set(re.findall(r"\b(useState|useEffect|useRef|useMemo|useCallback)\s*\(", src)))
-                  hmiss = [h for h in hooks if not re.search(rf"import\s+[^\n]*\b{h}\b", src[:250])]
+                  imports_block = "\n".join(re.findall(r"^import\s+[^;]+;", src, flags=re.MULTILINE))
+                  hmiss = [h for h in hooks if not re.search(rf"\b{h}\b", imports_block)]
                   if miss or hmiss:
                       print(f"ERROR {rel}: missing JSX={miss} hooks={hmiss}")
                       failed = True
           if failed:
               sys.exit(1)
           print("All JSX references and React hook imports OK")
+          EOF
+      - name: Ensure no dynamic code execution in frontend source
+        run: |
+          python3 - <<'EOF'
+          import os, re, sys
+          pat = re.compile(r"new\s+Function\s*\(|(?<!\.)\b(?:eval|exec)\s*\(|with\s*\(\s*Math\s*\)")
+          hits = []
+          for dirpath, _, files in os.walk("src"):
+              for fn in sorted(files):
+                  if not fn.endswith((".js", ".jsx", ".ts", ".tsx")):
+                      continue
+                  full = os.path.join(dirpath, fn)
+                  with open(full, "r", encoding="utf-8") as f:
+                      for idx, line in enumerate(f, 1):
+                          s = line.strip()
+                          if s.startswith(("//", "/*", "*")):
+                              continue
+                          if pat.search(line):
+                              hits.append(f"{full}:{idx}: {s}")
+          if hits:
+              print("ERROR: Forbidden dynamic code execution found:\n" + "\n".join(hits))
+              sys.exit(1)
+          print("No new Function/eval/exec/with(Math) calls found in frontend/src")
           EOF
       - name: Install dependencies
         run: npm install

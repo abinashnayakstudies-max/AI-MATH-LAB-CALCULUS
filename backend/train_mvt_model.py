@@ -23,7 +23,8 @@ from torch.utils.data import DataLoader, TensorDataset
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BACKEND_DIR)
 
-from app import MVTModelV4, MODEL_PATH, create_v4_features, find_mvt_points, x
+from math_parser import x
+from mvt_engine import MVTModelV4, MODEL_PATH, create_v4_features, find_mvt_points
 
 METRICS_PATH = os.path.join(BACKEND_DIR, "models", "mvt_metrics.json")
 
@@ -357,7 +358,7 @@ def main():
 
     if args.eval_only:
         net = MVTModelV4()
-        net.load_state_dict(torch.load(MODEL_PATH, map_location="cpu"))
+        net.load_state_dict(torch.load(MODEL_PATH, map_location="cpu", weights_only=True))
         metrics = evaluate_on_unseen(net)
         print(json.dumps(metrics, indent=2))
         if args.save:

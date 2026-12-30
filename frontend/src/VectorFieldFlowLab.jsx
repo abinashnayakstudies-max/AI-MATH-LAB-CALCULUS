@@ -51,6 +51,10 @@ export function VectorFieldFlowLab() {
 
   const canvasRef = useRef(null);
   const particlesRef = useRef([]);
+  const probeRef = useRef(probe);
+  useEffect(() => {
+    probeRef.current = probe;
+  }, [probe]);
 
   const fnP = useMemo(() => compile2DFunction(exprP) || (() => 0), [exprP]);
   const fnQ = useMemo(() => compile2DFunction(exprQ) || (() => 0), [exprQ]);
@@ -190,8 +194,8 @@ export function VectorFieldFlowLab() {
         }
       }
 
-      // Probe marker
-      const [px, py] = toPx(probe.x, probe.y);
+      // Probe marker (read via ref so moving probe never wipes particle trails)
+      const [px, py] = toPx(probeRef.current.x, probeRef.current.y);
       ctx.strokeStyle = "#50e3c2";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -203,7 +207,7 @@ export function VectorFieldFlowLab() {
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [fnP, fnQ, isPlaying, showArrows, probe]);
+  }, [fnP, fnQ, isPlaying, showArrows]);
 
   const handleCanvasClick = (e) => {
     const rect = canvasRef.current.getBoundingClientRect();

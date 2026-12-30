@@ -28,18 +28,29 @@ from signals_data import PRACTICE_PROBLEMS, LTI_SYSTEM_CATALOG
 from assistant_engine import analyze_math_query
 
 
+import os
+
 app = FastAPI(
     title="AI Math Lab API",
     version="2.0.0",
-    description="Computational mathematics API with symbolic calculus, numerical methods, and AI-assisted MVT solving."
+    description="Computational mathematics API with symbolic calculus, numerical methods, and hybrid PyTorch/Brent MVT solving."
 )
+
+_default_origins = [
+    "https://frontend-kappa-nine-hvdnx63cox.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+_env_origins = os.environ.get("ALLOWED_ORIGINS", "")
+ALLOWED_ORIGINS = [o.strip() for o in _env_origins.split(",") if o.strip()] if _env_origins else _default_origins
+_allow_creds = "*" not in ALLOWED_ORIGINS
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=_allow_creds,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 
@@ -79,7 +90,7 @@ def health():
 
 class FunctionValueRequest(BaseModel):
     expression: str = Field(..., min_length=1, max_length=200)
-    x: float
+    x: float = Field(..., allow_inf_nan=False, ge=-1e6, le=1e6)
 
 
 @app.post("/function-value")
@@ -97,8 +108,8 @@ def function_value(req: FunctionValueRequest):
 
 class MVTRequest(BaseModel):
     expression: str = Field(..., min_length=1, max_length=200)
-    a: float
-    b: float
+    a: float = Field(..., allow_inf_nan=False, ge=-1e6, le=1e6)
+    b: float = Field(..., allow_inf_nan=False, ge=-1e6, le=1e6)
 
 
 @app.post("/mvt")
@@ -186,15 +197,19 @@ def calculate_calculus(req: CalculusRequest):
         return {"error": "Unsupported operation. Choose differentiate, integrate, or definite_integral."}
     try:
         expr = parse_math_expression(req.expression)
+        antideriv_expr = None
         if req.operation == "differentiate":
             result = sp.diff(expr, x, req.order)
             operation_name = f"{req.order}{'st' if req.order == 1 else 'nd' if req.order == 2 else 'rd' if req.order == 3 else 'th'} Derivative"
         elif req.operation == "integrate":
-            result = sp.integrate(expr, x)
+            antideriv_expr = sp.integrate(expr, x)
+            result = antideriv_expr
             operation_name = "Indefinite Integral"
         else:
             if req.a is None or req.b is None:
                 return {"error": "Both lower and upper limits are required for a definite integral."}
+            if not np.isfinite(req.a) or not np.isfinite(req.b):
+                return {"error": "Integral limits must be finite numbers."}
             if req.a > req.b:
                 return {"error": "Lower limit must be less than or equal to upper limit."}
             result = sp.integrate(expr, (x, req.a, req.b))
@@ -269,16 +284,21 @@ def calculate_calculus(req: CalculusRequest):
                 "description": f"Net signed area over [{req.a}, {req.b}]",
                 "latex": f"\\int_{{{req.a}}}^{{{req.b}}} \\left({sp.latex(expr)}\\right) dx"
             })
-            antideriv = sp.integrate(expr, x)
+            try:
+                if antideriv_expr is None:
+                    antideriv_expr = sp.integrate(expr, x)
+                antideriv_latex_step = sp.latex(antideriv_expr)
+            except Exception:
+                antideriv_latex_step = r"\text{Non-elementary}"
             steps.append({
                 "title": "Find general antiderivative F(x)",
                 "description": "Determine indefinite integral F(x)",
-                "latex": f"F(x) = {sp.latex(antideriv)}"
+                "latex": f"F(x) = {antideriv_latex_step}"
             })
             steps.append({
                 "title": "Fundamental Theorem of Calculus",
                 "description": f"Evaluate F({req.b}) - F({req.a})",
-                "latex": f"\\left[ {sp.latex(antideriv)} \\right]_{{{req.a}}}^{{{req.b}}}"
+                "latex": f"\\left[ {antideriv_latex_step} \\right]_{{{req.a}}}^{{{req.b}}}"
             })
             steps.append({
                 "title": "Final evaluated area",
@@ -287,7 +307,8 @@ def calculate_calculus(req: CalculusRequest):
             })
 
         try:
-            antideriv_expr = sp.integrate(expr, x)
+            if antideriv_expr is None:
+                antideriv_expr = sp.integrate(expr, x)
             antideriv_latex = sp.latex(antideriv_expr)
         except Exception:
             antideriv_latex = r"\text{Non-elementary}"
@@ -356,7 +377,11 @@ def calculate_limits(req: LimitRequest):
             elif req.direction == "right":
                 res = right_lim
             else:
-                if sp.simplify(left_lim - right_lim) == 0:
+                if left_lim == right_lim or (
+                    left_lim.is_finite is True
+                    and right_lim.is_finite is True
+                    and sp.simplify(left_lim - right_lim) == 0
+                ):
                     res = left_lim
                 else:
                     res = "Does not exist (left limit != right limit)"
@@ -730,27 +755,29 @@ def calculate_riemann_sum(req: RiemannRequest):
 
 class SignalGenerateRequest(BaseModel):
     signal_type: str = Field("step", description="impulse, step, ramp, rect, sine, cosine, exponential, sinc, chirp, damped_sine, gaussian, custom")
-    custom_expression: str = Field("", description="Custom mathematical expression in t or n")
+    custom_expression: str = Field("", max_length=200, description="Custom mathematical expression in t or n")
     domain: str = Field("continuous", description="continuous or discrete")
-    time_start: float = Field(-5.0, description="Start time/index")
-    time_end: float = Field(5.0, description="End time/index")
-    amplitude: float = Field(1.0, description="Signal amplitude A")
-    frequency: float = Field(1.0, description="Frequency (rad/s for cont, rad/sample for disc)")
-    phase: float = Field(0.0, description="Phase shift in radians")
-    decay: float = Field(-0.5, description="Exponential decay/growth factor")
-    pulse_width: float = Field(2.0, description="Width for rectangular pulse")
-    time_shift: float = Field(0.0, description="Time shift t0 (positive = delay, negative = advance)")
-    time_scaling: float = Field(1.0, description="Time scaling factor a in x(a*t)")
+    time_start: float = Field(-5.0, allow_inf_nan=False, ge=-50.0, le=50.0, description="Start time/index")
+    time_end: float = Field(5.0, allow_inf_nan=False, ge=-50.0, le=50.0, description="End time/index")
+    amplitude: float = Field(1.0, allow_inf_nan=False, ge=-100.0, le=100.0, description="Signal amplitude A")
+    frequency: float = Field(1.0, allow_inf_nan=False, ge=-100.0, le=100.0, description="Frequency (rad/s for cont, rad/sample for disc)")
+    phase: float = Field(0.0, allow_inf_nan=False, ge=-100.0, le=100.0, description="Phase shift in radians")
+    decay: float = Field(-0.5, allow_inf_nan=False, ge=-20.0, le=20.0, description="Exponential decay/growth factor")
+    pulse_width: float = Field(2.0, allow_inf_nan=False, gt=0.0, le=100.0, description="Width for rectangular pulse")
+    time_shift: float = Field(0.0, allow_inf_nan=False, ge=-50.0, le=50.0, description="Time shift t0 (positive = delay, negative = advance)")
+    time_scaling: float = Field(1.0, allow_inf_nan=False, ge=-20.0, le=20.0, description="Time scaling factor a in x(a*t)")
     time_reversal: bool = Field(False, description="Whether to reverse time x(-t)")
-    amp_scale: float = Field(1.0, description="Amplitude scaling factor")
+    amp_scale: float = Field(1.0, allow_inf_nan=False, ge=-100.0, le=100.0, description="Amplitude scaling factor")
 
 
 
 @app.post("/signals/generate")
 def generate_signal(req: SignalGenerateRequest):
     try:
-        t_start = max(-50.0, min(req.time_start, req.time_end - 0.1))
-        t_end = min(50.0, max(req.time_end, req.time_start + 0.1))
+        if req.time_start >= req.time_end:
+            return {"error": "time_start must be strictly less than time_end."}
+        t_start = max(-50.0, req.time_start)
+        t_end = min(50.0, req.time_end)
         is_discrete = req.domain.lower() == "discrete"
 
         if is_discrete:
@@ -886,10 +913,7 @@ def compute_convolution(req: ConvolutionRequest):
             h_points = [{"k": int(k), "y": float(y)} for k, y in zip(k_axis, h_folded_shifted)]
             product_points = [{"k": int(k), "y": float(y)} for k, y in zip(k_axis, product_k)]
 
-            y_points = []
-            for n_val, y_val in zip(n_out_axis, full_conv):
-                if -10 <= n_val <= 10:
-                    y_points.append({"n": int(n_val), "y": round(float(y_val), 4)})
+            y_points = [{"n": int(n_val), "y": round(float(y_val), 4)} for n_val, y_val in zip(n_out_axis, full_conv)]
 
             return {
                 "success": True,
@@ -1095,14 +1119,8 @@ def calculate_fourier_series(req: FourierSeriesRequest):
         return {"error": f"Fourier analysis error: {str(e)}"}
 
 
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000)
-
 # ==========================================
-
-# ==========================================
-# 12. PERSONALIZED AI MATH ANALYZER CHATBOT
+# 12. RULE-BASED + SYMPY MATH ASSISTANT
 # ==========================================
 
 class AIAnalyzeRequest(BaseModel):
@@ -1113,7 +1131,11 @@ class AIAnalyzeRequest(BaseModel):
     active_module: str | None = None
 
 
-
 @app.post("/ai/analyze")
 def ai_analyze_math(req: AIAnalyzeRequest):
     return analyze_math_query(req)
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=8000)

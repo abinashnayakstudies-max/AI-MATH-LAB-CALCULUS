@@ -4,11 +4,12 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Compass, Sparkles, Layers, Sliders, Play, RotateCcw, Crosshair, ArrowUpRight } from "lucide-react";
 import { toast } from "./sonner.jsx";
 import { VectorFieldFlowLab } from "./VectorFieldFlowLab.jsx";
+import { compile2DFunction } from "./clientMathEngine.js";
 
 /**
  * MultivariableVisualizer Component
  * Advanced 3D Multivariable Calculus laboratory supporting:
- * - Arbitrary custom user mathematical expressions f(x, y)
+ * - Arbitrary custom user mathematical expressions f(x, y) via safe AST evaluation
  * - 10 curated preset scalar surfaces
  * - Tangent plane TpS, steepest gradient vector arrows (∇f)
  * - Level curve contours f(x, y) = c
@@ -18,35 +19,14 @@ import { VectorFieldFlowLab } from "./VectorFieldFlowLab.jsx";
 
 function compileSurfaceFn(exprStr) {
   if (!exprStr) return (x, y) => x * x - y * y;
-  try {
-    let clean = exprStr
-      .replace(/\^/g, "**")
-      .replace(/sinc\(/g, "Math._sinc(")
-      .replace(/sin\(/g, "Math.sin(")
-      .replace(/cos\(/g, "Math.cos(")
-      .replace(/tan\(/g, "Math.tan(")
-      .replace(/exp\(/g, "Math.exp(")
-      .replace(/sqrt\(/g, "Math.sqrt(")
-      .replace(/abs\(/g, "Math.abs(")
-      .replace(/ln\(/g, "Math.log(")
-      .replace(/log\(/g, "Math.log(")
-      .replace(/\bpi\b/gi, "Math.PI")
-      .replace(/\be\b/g, "Math.E");
-    clean = clean.replace(/(\d+)\s*([a-zA-Z\(])/g, "$1 * $2");
-    return new Function("x", "y", `
-      try {
-        const r = Math.sqrt(x * x + y * y);
-        const _sinc = v => Math.abs(v) < 1e-9 ? 1 : Math.sin(Math.PI * v) / (Math.PI * v);
-        Math._sinc = _sinc;
-        const val = ${clean};
-        return Number.isFinite(val) ? Math.max(Math.min(val, 6), -6) : 0;
-      } catch (e) {
-        return 0;
-      }
-    `);
-  } catch {
-    return (x, y) => x * x - y * y;
-  }
+  // Expand shorthand radial symbol r -> sqrt(x^2 + y^2) safely before AST compilation
+  const expanded = String(exprStr).replace(/\br\b/g, "sqrt(x^2 + y^2)");
+  const compiled = compile2DFunction(expanded);
+  if (!compiled) return (x, y) => x * x - y * y;
+  return (x, y) => {
+    const val = compiled(x, y);
+    return Number.isFinite(val) ? Math.max(Math.min(val, 6), -6) : 0;
+  };
 }
 
 export function MultivariableVisualizer({ MathFormula: MathFormulaProp }) {
@@ -393,6 +373,17 @@ export function MultivariableVisualizer({ MathFormula: MathFormulaProp }) {
         cancelAnimationFrame(reqId);
         window.removeEventListener("resize", handleResize);
         try {
+          scene.traverse((obj) => {
+            if (obj.geometry && typeof obj.geometry.dispose === "function") obj.geometry.dispose();
+            if (obj.material) {
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              mats.forEach((m) => {
+                if (m.map && typeof m.map.dispose === "function") m.map.dispose();
+                if (typeof m.dispose === "function") m.dispose();
+              });
+            }
+          });
+          controls.dispose();
           renderer.dispose();
         } catch (_) {}
       };

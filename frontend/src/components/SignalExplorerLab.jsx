@@ -453,6 +453,20 @@ export function SignalExplorer() {
       toast.error("Web Audio Synthesis Unavailable");
     }
   };
+
+  // Stop oscillator & close AudioContext on unmount
+  useEffect(() => {
+    return () => {
+      if (audioOscRef.current) {
+        try { audioOscRef.current.stop(); } catch (_) {}
+        audioOscRef.current = null;
+      }
+      if (audioCtxRef.current) {
+        try { audioCtxRef.current.close(); } catch (_) {}
+        audioCtxRef.current = null;
+      }
+    };
+  }, []);
   const [customExpression, setCustomExpression] = useState("sin(3*t) * exp(-0.35*abs(t))");
   const [domain, setDomain] = useState("continuous");
   const [timeStart, setTimeStart] = useState("-5");
@@ -502,7 +516,7 @@ export function SignalExplorer() {
       setSignalResult(prev => ({
         ...clientRes,
         base_latex: curType === "custom" ? (curExpr || `x(${curDomain === "discrete" ? "n" : "t"})`) : (prev?.base_latex || curType),
-        transformed_latex: `y(${curDomain === "discrete" ? "n" : "t"}) = ${ampScale} \cdot x(${timeReversal ? "-" : ""}${timeScaling}(${curDomain === "discrete" ? "n" : "t"} - ${timeShift}))`,
+        transformed_latex: `y(${curDomain === "discrete" ? "n" : "t"}) = ${ampScale} \\cdot x(${timeReversal ? "-" : ""}${timeScaling}(${curDomain === "discrete" ? "n" : "t"} - ${timeShift}))`,
         energy: clientRes.energy_original
       }));
     }
@@ -1002,7 +1016,7 @@ export function ConvolutionVisualizer() {
     computeConv(currentShift);
   }, [presetX, presetH, domain, customX, customH]);
 
-  // Animation player
+  // Animation player (keep side-effects outside setState updater)
   useEffect(() => {
     if (!isPlaying) return;
     const interval = setInterval(() => {
@@ -1010,13 +1024,18 @@ export function ConvolutionVisualizer() {
         const step = domain === "discrete" ? 1 : 0.25;
         let next = prev + step;
         if (next > 4.5) next = -4.5;
-        const rounded = Math.round(next * 10) / 10;
-        computeConv(rounded);
-        return rounded;
+        return Math.round(next * 10) / 10;
       });
     }, 180);
     return () => clearInterval(interval);
-  }, [isPlaying, domain, computeConv]);
+  }, [isPlaying, domain]);
+
+  useEffect(() => {
+    if (isPlaying) {
+      const local = clientCalculateConvolution(presetX, presetH, domain, currentShift, customX, customH);
+      if (local) setConvResult(local);
+    }
+  }, [isPlaying, currentShift, presetX, presetH, domain, customX, customH]);
 
   return (
     <div className="convolution-container">

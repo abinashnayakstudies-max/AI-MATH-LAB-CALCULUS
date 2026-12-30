@@ -1,6 +1,25 @@
 import React, { useState } from "react";
 import { Download, Printer, FileText, Code2, X, Check, Copy, Sparkles, BookOpen } from "lucide-react";
 import { toast } from "./sonner.jsx";
+import { parseMathAST, astToLatex, astToString } from "./clientMathEngine.js";
+
+function escapeLatexText(str) {
+  return String(str || "").replace(/[\\{}%$&#_~^]/g, (ch) => {
+    const map = {
+      "\\": "\\textbackslash{}",
+      "{": "\\{",
+      "}": "\\}",
+      "%": "\\%",
+      "$": "\\$",
+      "&": "\\&",
+      "#": "\\#",
+      "_": "\\_",
+      "~": "\\textasciitilde{}",
+      "^": "\\textasciicircum{}"
+    };
+    return map[ch] || ch;
+  });
+}
 
 /**
  * ExportReportModal Component
@@ -23,8 +42,12 @@ export function ExportReportModal({ isOpen, onClose, activeModule, currentFormul
     minute: "2-digit"
   });
 
-  const fStr = currentFormula || "x^3 - 3*x";
-  const modTitle = (activeModule || "Symbolic Calculus & Dynamic Systems").toUpperCase();
+  const rawFormula = currentFormula || "x^3 - 3*x";
+  const parsedAst = parseMathAST(rawFormula, ["x"]);
+  const fStr = parsedAst ? astToString(parsedAst) : "x^3 - 3*x";
+  const fLatex = parsedAst ? astToLatex(parsedAst) : "x^{3} - 3x";
+  const fPyLiteral = JSON.stringify(fStr.replace(/\^/g, "**"));
+  const modTitle = escapeLatexText((activeModule || "Symbolic Calculus & Dynamic Systems").toUpperCase());
 
   // 1. Generate Compilable LaTeX Article (.tex)
   const generateLatexSource = () => {
@@ -44,7 +67,7 @@ export function ExportReportModal({ isOpen, onClose, activeModule, currentFormul
 \\usepackage{microtype}
 \\usepackage{xcolor}
 
-\\title{\\textbf{Exact Analytical Derivations and Numerical Verification for \\\\ \\large $f(x) = ${fStr}$}}
+\\title{\\textbf{Exact Analytical Derivations and Numerical Verification for \\\\ \\large $f(x) = ${fLatex}$}}
 \\author{\\textbf{AI Math Lab Research Suite} \\\\ \\textit{Automated Symbolic Mathematics Engine}}
 \\date{${timestamp}}
 
@@ -57,13 +80,13 @@ export function ExportReportModal({ isOpen, onClose, activeModule, currentFormul
 \\maketitle
 
 \\begin{abstract}
-This academic report presents the closed-form symbolic differentiation, definite and indefinite integral approximations, and stationary point classifications for the target function $f(x) = ${fStr}$. Computations are validated using exact computer algebra algorithms (SymPy) in conjunction with hybrid numerical root isolation.
+This academic report presents the closed-form symbolic differentiation, definite and indefinite integral approximations, and stationary point classifications for the target function $f(x) = ${fLatex}$. Computations are validated using exact computer algebra algorithms (SymPy) in conjunction with hybrid numerical root isolation.
 \\end{abstract}
 
 \\section{Mathematical Formulation}
 Let $f: \\mathbb{R} \\to \\mathbb{R}$ denote the scalar mapping defined by:
 \\begin{equation}
-  f(x) = ${fStr}
+  f(x) = ${fLatex}
 \\end{equation}
 
 By Cauchy's theorem of differentiability, if $f(x)$ is continuous on the compact interval $[a, b]$ and differentiable on $(a, b)$, there exists at least one stationary coordinate $c \\in (a, b)$ satisfying the Mean Value Theorem:
@@ -74,13 +97,13 @@ By Cauchy's theorem of differentiability, if $f(x)$ is continuous on the compact
 \\section{Analytical Differentiation and Primitives}
 Differentiating $f(x)$ with respect to $x$ yields the first and second analytical derivatives:
 \\begin{align}
-  \\frac{df}{dx} &= \\frac{d}{dx}\\left( ${fStr} \\right) \\\\
-  \\frac{d^2f}{dx^2} &= \\frac{d^2}{dx^2}\\left( ${fStr} \\right)
+  \\frac{df}{dx} &= \\frac{d}{dx}\\left( ${fLatex} \\right) \\\\
+  \\frac{d^2f}{dx^2} &= \\frac{d^2}{dx^2}\\left( ${fLatex} \\right)
 \\end{align}
 
 The continuous indefinite integral (antiderivative) evaluated with integration constant $C$ is given by:
 \\begin{equation}
-  F(x) = \\int f(x)\\,dx = \\int \\left( ${fStr} \\right)\\,dx + C
+  F(x) = \\int f(x)\\,dx = \\int \\left( ${fLatex} \\right)\\,dx + C
 \\end{equation}
 
 \\section{Experimental Parameter Matrix}
@@ -90,7 +113,7 @@ The continuous indefinite integral (antiderivative) evaluated with integration c
 \\toprule
 \\textbf{Parameter} & \\textbf{Mathematical Specification} & \\textbf{Computation Engine} \\\\
 \\midrule
-Target Function $f(x)$ & $f(x) = ${fStr}$ & Exact SymPy AST \\\\
+Target Function $f(x)$ & $f(x) = ${fLatex}$ & Exact SymPy AST \\\\
 Module Scope & ${modTitle} & AI Math Lab Platform \\\\
 Generated Timestamp & ${timestamp} & Client Session State \\\\
 Numerical Residual & $|\\Delta x| < 10^{-6}$ & Central Differences \\\\
@@ -134,7 +157,7 @@ All derivations were checked for algebraic consistency and continuous behavior a
             "sp.init_printing(use_unicode=True)\n",
             "\n",
             "x = sp.Symbol('x')\n",
-            `f = sp.sympify('${fStr.replace(/\^/g, "**")}')\n`,
+            `f = sp.sympify(${fPyLiteral})\n`,
             "print('Analytical Function f(x):', f)"
           ]
         },
@@ -217,21 +240,35 @@ All derivations were checked for algebraic consistency and continuous behavior a
   };
 
   const handleCopyLatex = () => {
-    navigator.clipboard.writeText(generateLatexSource());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-    toast.success("LaTeX Source Copied!", {
-      description: "Compilable article ready to paste into Overleaf or TeX editor."
-    });
+    navigator.clipboard?.writeText(generateLatexSource())
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+        toast.success("LaTeX Source Copied!", {
+          description: "Compilable article ready to paste into Overleaf or TeX editor."
+        });
+      })
+      .catch(() => {
+        toast.error("Clipboard copy failed", {
+          description: "Use the Download .tex button instead."
+        });
+      });
   };
 
   const handleCopyJupyter = () => {
-    navigator.clipboard.writeText(generateJupyterNotebook());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-    toast.success("Jupyter Notebook Copied!", {
-      description: "JSON structure ready to paste into any .ipynb notebook file."
-    });
+    navigator.clipboard?.writeText(generateJupyterNotebook())
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+        toast.success("Jupyter Notebook Copied!", {
+          description: "JSON structure ready to paste into any .ipynb notebook file."
+        });
+      })
+      .catch(() => {
+        toast.error("Clipboard copy failed", {
+          description: "Use the Download .ipynb button instead."
+        });
+      });
   };
 
   const handlePrint = () => {

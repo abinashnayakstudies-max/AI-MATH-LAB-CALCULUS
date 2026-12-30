@@ -325,7 +325,7 @@ def analyze_math_query(req):
             })
             reply = (
                 f"**{persona_name}:** {tone_greeting}\n\n"
-                r"**Euler's Formula** $e^{i	heta} = \cos	heta + i\sin	heta$ is the profound foundation of Fourier analysis, quantum mechanics, and electrical engineering. At $	heta = \pi$:"
+                r"**Euler's Formula** $e^{i\theta} = \cos\theta + i\sin\theta$ is the profound foundation of Fourier analysis, quantum mechanics, and electrical engineering. At $\theta = \pi$:"
                 "\n\n"
                 r"$$e^{i\pi} + 1 = 0$$"
                 "\n\n"

@@ -40,8 +40,12 @@ export function PracticeSolver() {
     try {
       const response = await fetch(`${API}/practice/problems`);
       const data = await response.json();
-      if (data?.problems && Array.isArray(data.problems) && data.problems.length > 0) {
-        setProblems(data.problems);
+      if (response.ok && data?.problems && Array.isArray(data.problems) && data.problems.length > 0) {
+        const byId = new Map(CURATED_PROBLEMS.map(p => [p.id, p]));
+        for (const prob of data.problems) {
+          if (prob?.id) byId.set(prob.id, prob);
+        }
+        setProblems(Array.from(byId.values()));
       }
     } catch {
       // Instant offline fallback with master problem bank
@@ -98,6 +102,37 @@ export function PracticeSolver() {
     setVerifyingId(problemId);
 
     const prob = problems.find(p => p.id === problemId);
+    const verifyLocally = () => {
+      if (!prob) return;
+      const isCorrect = selectedIdx === prob.correct_index;
+      const localData = {
+        problem_id: problemId,
+        is_correct: isCorrect,
+        correct_index: prob.correct_index,
+        steps: prob.steps || [],
+        explanation: prob.explanation || prob.hint || ""
+      };
+      setVerifications(prev => ({ ...prev, [problemId]: localData }));
+      if (isCorrect) {
+        toast.success("Correct Answer Verified! (+100 XP)", { description: "Analytical proof steps unlocked." });
+        if (!completedIds.includes(problemId)) {
+          const next = [...completedIds, problemId];
+          setCompletedIds(next);
+          try {
+            localStorage.setItem("ai_math_completed_problems", JSON.stringify(next));
+          } catch (_) {}
+        }
+      } else {
+        toast.error("Incorrect Choice", { description: "Inspect the pedagogical hint & step-by-step derivation." });
+      }
+      setVerifyingId(null);
+    };
+
+    // Procedural/local curated problems (not stored on backend) verify directly in-browser
+    if (prob && (typeof prob.id === "number" || String(prob.id).startsWith("dyn_"))) {
+      verifyLocally();
+      return;
+    }
 
     try {
       const controller = new AbortController();
@@ -110,6 +145,10 @@ export function PracticeSolver() {
       });
       clearTimeout(timeoutId);
       const data = await response.json();
+      if (!response.ok || data?.error) {
+        verifyLocally();
+        return;
+      }
       setVerifications(prev => ({ ...prev, [problemId]: data }));
       if (data?.is_correct) {
         toast.success("Correct Answer Verified! (+100 XP)", { description: "Analytical proof steps unlocked." });

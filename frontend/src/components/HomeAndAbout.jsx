@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Play, RotateCcw, Sparkles, Activity, Compass, Cpu, BarChart3, TrendingUp, Infinity as InfinityIcon, BookOpen, ArrowRight, CheckCircle2, GraduationCap, Waves } from "lucide-react";
 import { API, MathFormula } from "./MathText.jsx";
+import { clientCalculateCalculus } from "../clientMathEngine.js";
 
 export function AboutView() {
   return (
@@ -299,9 +300,15 @@ export function InteractiveQuickSandbox({ onLaunchModule }) {
       });
       if (!res.ok) throw new Error("Backend analytical computation failed");
       const data = await res.json();
+      if (data?.error) throw new Error(data.error);
       setResult(data);
     } catch (err) {
-      setError(err.message || "Failed to analyze function");
+      const local = clientCalculateCalculus(fn, "differentiate", 1);
+      if (local?.success) {
+        setResult(local);
+      } else {
+        setError(local?.error || err.message || "Failed to analyze function");
+      }
     } finally {
       setLoading(false);
     }
@@ -612,10 +619,10 @@ export function InteractiveHome({ onNavigate, apiStatus }) {
               damping={damping}
             />
             <div className="canvas-formula-overlay">
-              {wavePreset === "harmonic" && <MathFormula tex="y(x,t) = \\sum A_k \\sin(k\\omega x \\mp \\omega t)" />}
-              {wavePreset === "fourier" && <MathFormula tex="y(t) = \\sum_{k=1,3...}^N \\frac{4}{k\\pi}\\sin(k\\omega t)" />}
-              {wavePreset === "damped" && <MathFormula tex="y(x,t) = e^{-\\zeta x^2} \\cos(\\omega x - v t)" />}
-              {wavePreset === "taylor" && <MathFormula tex="y(x) \\approx x - \\frac{x^3}{6} + \\frac{x^5}{120}" />}
+              {wavePreset === "harmonic" && <MathFormula tex="y(x,t) = \sum A_k \sin(k\omega x \mp \omega t)" />}
+              {wavePreset === "fourier" && <MathFormula tex="y(t) = \sum_{k=1,3...}^N \frac{4}{k\pi}\sin(k\omega t)" />}
+              {wavePreset === "damped" && <MathFormula tex="y(x,t) = e^{-\zeta x^2} \cos(\omega x - v t)" />}
+              {wavePreset === "taylor" && <MathFormula tex="y(x) \approx x - \frac{x^3}{6} + \frac{x^5}{120}" />}
             </div>
           </div>
 

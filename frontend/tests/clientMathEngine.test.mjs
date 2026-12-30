@@ -14,7 +14,11 @@ import {
   clientCalculateFourier,
   clientAnalyzeLTI,
   clientSolveCopilotQuery,
+  compileMathFunction,
   compile2DFunction,
+  compileSignalFunction,
+  parseMathAST,
+  clientGenerateSignal,
   RANDOM_SIGNAL_PRESETS
 } from "../src/clientMathEngine.js";
 
@@ -121,5 +125,81 @@ test("compile2DFunction and RANDOM_SIGNAL_PRESETS sanity", () => {
   for (const p of RANDOM_SIGNAL_PRESETS) {
     assert.ok(!p.latex.includes("\f"), `Form-feed corruption in preset ${p.name}`);
     assert.ok(!p.latex.includes("\t"), `Tab corruption in preset ${p.name}`);
+    if (p.expr) {
+      const fn = compileSignalFunction(p.expr);
+      assert.equal(typeof fn, "function", `Preset ${p.name} failed to compile`);
+      const v = fn(0.5);
+      assert.ok(typeof v === "number" && !Number.isNaN(v) || v === 0 || Number.isNaN(v), `Preset ${p.name} returned non-number`);
+    }
   }
+});
+
+test("AST compilers safely reject JS injection payloads", () => {
+  const payloads = [
+    "alert(1)",
+    "process.exit(1)",
+    "globalThis.constructor",
+    "(() => 1)()",
+    "constructor.constructor('return 1')()",
+    "window.location='http://evil.test'"
+  ];
+  for (const p of payloads) {
+    const f1 = compileMathFunction(p);
+    const f2 = compile2DFunction(p);
+    const fs = compileSignalFunction(p);
+    assert.ok(f1 === null || Number.isNaN(f1(1)) || f1(1) === 0, `1D compiler should neutralize: ${p}`);
+    assert.ok(f2 === null || Number.isNaN(f2(1, 1)) || f2(1, 1) === 0, `2D compiler should neutralize: ${p}`);
+    assert.ok(fs === null || fs(1) === 0, `Signal compiler should neutralize: ${p}`);
+  }
+});
+
+test("scientific notation, NaN bounds, AST node cap, and signal parity", () => {
+  // Scientific notation & exp implicit multiplication
+  assert.ok(Math.abs(compileMathFunction("1e-5 * x")(1e5) - 1) < 1e-9);
+  assert.ok(Math.abs(compileMathFunction("2.5E+2")(0) - 250) < 1e-9);
+  assert.ok(Math.abs(compileMathFunction("2exp(x)")(0) - 2) < 1e-9);
+  assert.ok(Math.abs(compileMathFunction("2e^x")(0) - 2) < 1e-9);
+
+  // NaN / invalid bounds rejected safely
+  assert.equal(clientEvaluateMVT("x^2", NaN, 2), null);
+  assert.equal(clientEvaluateMVT("x^2", 2, 1), null);
+  assert.equal(clientEvaluateMVT("x^2", 0, Infinity), null);
+  assert.equal(clientCalculateRiemann("x^2", NaN, 2, 10, "midpoint"), null);
+  assert.equal(clientCalculateRiemann("x^2", 2, 1, 10, "midpoint"), null);
+
+  // AST node cap rejects overly complex expressions by returning null
+  const deepSum = Array(130).fill("x").join("+");
+  assert.equal(parseMathAST(deepSum), null);
+
+  // symbolicDifferentiate caps output blowup on deeply nested compositions
+  assert.ok(symbolicDifferentiate("sin(x)*sin(x)*sin(x)*sin(x)*sin(x)*sin(x)").latex.length > 0);
+
+  // Signal generator: damped_sine & a*(t - t0) transform parity
+  const ds = clientGenerateSignal({ signalType: "damped_sine", domain: "continuous", timeStart: -2, timeEnd: 2 });
+  assert.equal(ds.success, true);
+  assert.ok(ds.original_samples.some((s) => Math.abs(s.y) > 0.1));
+
+  // Verify a*(t - t0) shift semantics with step signal: step(2*(t - 1)) turns on at t=1
+  const st = clientGenerateSignal({
+    signalType: "step",
+    domain: "continuous",
+    timeStart: -2,
+    timeEnd: 3,
+    timeShift: 1,
+    timeScaling: 2,
+    ampScale: 1
+  });
+  const before = st.transformed_samples.find((s) => s.t < 0.8);
+  const after = st.transformed_samples.find((s) => s.t > 1.2);
+  assert.equal(before.y, 0);
+  assert.equal(after.y, 1);
+
+  // LTI analyzer includes accumulator and time_compressor
+  const acc = clientAnalyzeLTI("accumulator", "discrete");
+  assert.equal(acc.success, true);
+  assert.equal(acc.system.stable, false);
+
+  const comp = clientAnalyzeLTI("time_compressor", "continuous");
+  assert.equal(comp.success, true);
+  assert.equal(comp.system.causal, false);
 });
