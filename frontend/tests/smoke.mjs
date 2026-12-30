@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
+import { appendFileSync } from "node:fs";
 
 const PORT = 4173;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
@@ -65,11 +66,15 @@ try {
   page.on("console", (msg) => {
     if (msg.type() !== "error") return;
     const text = msg.text();
-    // Ignore external API/CDN network failures in isolated CI environments
-    if (/Failed to fetch|NetworkError|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ai-math-lab-backend|status of (?:429|503|504)|Error creating WebGL context/i.test(text)) {
+    const loc = msg.location()?.url || "";
+    // Ignore external API/CDN network failures and favicon probes in isolated CI environments
+    if (
+      /Failed to fetch|NetworkError|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ai-math-lab-backend|status of (?:429|503|504)|Error creating WebGL context/i.test(text) ||
+      /favicon\.ico/i.test(loc)
+    ) {
       return;
     }
-    fatalErrors.push(`console.error: ${text}`);
+    fatalErrors.push(`console.error: ${text}${loc ? ` (${loc})` : ""}`);
   });
 
   for (const route of ROUTES) {
@@ -93,7 +98,11 @@ try {
   }
 
   if (fatalErrors.length > 0) {
-    console.error("Smoke test failures:\n" + fatalErrors.map((e) => `  - ${e}`).join("\n"));
+    const report = "Smoke test failures:\n" + fatalErrors.map((e) => `  - ${e}`).join("\n");
+    console.error(report);
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Playwright Smoke Failures\n\n\`\`\`\n${report}\n\`\`\`\n`);
+    }
     process.exitCode = 1;
   } else {
     console.log(`\nALL ${ROUTES.length} ROUTES PASSED PLAYWRIGHT SMOKE TEST`);
