@@ -1531,11 +1531,15 @@ function App() {
               <span className="section-code">
                 {signalsTab === "explorer" && "PILLAR 02 · MODULE 07 · WAVEFORMS"}
                 {signalsTab === "convolution" && "PILLAR 02 · MODULE 08 · DYNAMICS"}
+                {signalsTab === "lti" && "PILLAR 02 · MODULE 09 · LTI PROPERTIES"}
+                {signalsTab === "fourier" && "PILLAR 02 · MODULE 10 · HARMONICS & DSP"}
                 {signalsTab === "polezero" && "PILLAR 02 · MODULE 12 · s-PLANE & BODE"}
               </span>
               <h1>
                 {signalsTab === "explorer" && "Signal Explorer & Continuous/Discrete Transformations"}
                 {signalsTab === "convolution" && "Convolution Visualizer (Continuous & Discrete)"}
+                {signalsTab === "lti" && "LTI System Analyzer & Formal Property Proofs"}
+                {signalsTab === "fourier" && "Fourier Series Analysis & Real-Time Web Audio DSP"}
                 {signalsTab === "polezero" && "Interactive Pole-Zero Map & Bode Analyzer"}
               </h1>
               <p>
@@ -1543,6 +1547,10 @@ function App() {
                   "Explore standard continuous-time t and discrete-time n stem waveforms, energy metrics, and fundamental transformations y(t) = A·x(a(t - t₀))."}
                 {signalsTab === "convolution" &&
                   "Step-by-step interactive folding, sliding kernel, overlap product area, and accumulated output for continuous integrals and discrete sums."}
+                {signalsTab === "lti" &&
+                  "Inspect canonical systems with formal proof cards for linearity, time-invariance, causality, and BIBO stability alongside impulse responses."}
+                {signalsTab === "fourier" &&
+                  "Synthesize square, triangle, and sawtooth harmonics, visualize Gibbs phenomenon overshoot, and audition filtered waveforms via Web Audio."}
                 {signalsTab === "polezero" &&
                   "Drag poles and zeros across the complex s-plane to test BIBO stability, inspect Bode magnitude/phase curves, and view live impulse and step responses."}
               </p>
@@ -1553,6 +1561,12 @@ function App() {
               )}
               {signalsTab === "convolution" && (
                 <MathFormula tex="y(t) = \int_{-\infty}^{\infty} x(\tau) h(t - \tau) d\tau \quad \iff \quad y[n] = \sum_k x[k] h[n - k]" />
+              )}
+              {signalsTab === "lti" && (
+                <MathFormula tex="T\{a x_1 + b x_2\} = a T\{x_1\} + b T\{x_2\}, \quad \sum |h[n]| < \infty" />
+              )}
+              {signalsTab === "fourier" && (
+                <MathFormula tex="f_N(t) = \frac{a_0}{2} + \sum_{k=1}^{N} \left[ a_k \cos(k\omega_0 t) + b_k \sin(k\omega_0 t) \right]" />
               )}
               {signalsTab === "polezero" && (
                 <MathFormula tex="H(s) = K \frac{\prod (s - z_m)}{\prod (s - p_k)} \quad (\text{Stable iff } \operatorname{Re}(p_k) < 0)" />

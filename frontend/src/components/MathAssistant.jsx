@@ -146,8 +146,8 @@ export function AICopilotView({ onNavigate, initialFormula }) {
               <Bot size={22} />
             </div>
             <div>
-              <h2>Guided Math Assistant &amp; Analytical Advisor</h2>
-              <p>Personalized artificial intelligence grounded in exact SymPy symbolic computation.</p>
+              <h1>Guided Math Assistant &amp; Analytical Advisor</h1>
+              <p>Rule-based guided math assistant grounded in exact SymPy and client AST symbolic computation.</p>
             </div>
           </div>
 
